@@ -1,0 +1,85 @@
+---
+import { Icon } from 'astro-icon/components';
+import Layout from '~/layouts/PageLayout.astro';
+import Breadcrumbs from '~/components/common/Breadcrumbs.astro';
+import { fetchCategories } from '~/utils/blog';
+import { getPermalink, getBlogPermalink } from '~/utils/permalinks';
+import { getFormattedDate } from '~/utils/utils';
+
+const categories = await fetchCategories();
+const totalPosts = categories.reduce((total, category) => total + category.count, 0);
+
+const metadata = {
+  title: '分类',
+  description: `按主题浏览全部文章，共 ${categories.length} 个分类。`,
+};
+
+const breadcrumbs = [
+  { text: '首页', href: getPermalink('/') },
+  { text: '博客', href: getBlogPermalink() },
+  { text: '分类' },
+];
+---
+
+<Layout metadata={metadata}>
+  <Breadcrumbs bar items={breadcrumbs} />
+
+  <section class="mx-auto max-w-5xl px-4 pt-10 pb-16 sm:px-6 sm:pt-14">
+    <header class="max-w-2xl">
+      <p class="mb-3 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Categories</p>
+      <h1 class="font-heading text-4xl font-bold tracking-tight text-heading sm:text-5xl">分类</h1>
+      <p class="mt-4 text-lg leading-relaxed text-muted">
+        按主题把文章归了归类，一共 {categories.length} 个分类、{totalPosts} 篇文章。
+      </p>
+    </header>
+
+    {
+      categories.length > 0 ? (
+        <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {categories.map((category) => (
+            <a
+              href={getPermalink(category.slug, 'category')}
+              class="group flex flex-col rounded-2xl border border-black/5 bg-white/70 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md dark:border-white/10 dark:bg-white/[0.03]"
+            >
+              <div class="flex items-center justify-between">
+                <span class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-white dark:group-hover:text-slate-900">
+                  <Icon name="tabler:folder" class="h-5 w-5" />
+                </span>
+                <span class="text-sm text-muted">{category.count} 篇</span>
+              </div>
+              <h2 class="mt-4 font-heading text-xl font-bold text-heading transition group-hover:text-primary">
+                {category.title}
+              </h2>
+              <p class="mt-1 text-sm text-muted">最近更新于 {getFormattedDate(category.latestDate)}</p>
+              <span class="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary">
+                查看文章
+                <Icon name="tabler:arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5" />
+              </span>
+            </a>
+          ))}
+        </div>
+      ) : (
+        <p class="mt-10 rounded-2xl border border-dashed border-black/10 p-8 text-muted dark:border-white/15">
+          还没有分类，在文章 frontmatter 里加上 <code>category</code> 就会出现。
+        </p>
+      )
+    }
+
+    <div class="mt-10 flex flex-wrap gap-3 text-sm">
+      <a
+        href={getPermalink('/tag')}
+        class="inline-flex items-center gap-1.5 rounded-full border border-black/10 px-4 py-2 font-medium text-default transition hover:border-primary/40 hover:text-primary dark:border-white/15"
+      >
+        <Icon name="tabler:hash" class="h-4 w-4" />
+        按标签浏览
+      </a>
+      <a
+        href={getPermalink('/archive')}
+        class="inline-flex items-center gap-1.5 rounded-full border border-black/10 px-4 py-2 font-medium text-default transition hover:border-primary/40 hover:text-primary dark:border-white/15"
+      >
+        <Icon name="tabler:archive" class="h-4 w-4" />
+        按时间归档
+      </a>
+    </div>
+  </section>
+</Layout>

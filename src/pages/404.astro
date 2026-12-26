@@ -1,23 +1,24 @@
 ---
-import Layout from '~/layouts/Layout.astro';
-import { getHomePermalink } from '~/utils/permalinks';
+import Layout from '~/layouts/PageLayout.astro';
+import { getHomePermalink, getBlogPermalink } from '~/utils/permalinks';
 
-const title = `Error 404`;
+const title = `页面未找到`;
 ---
 
-<Layout metadata={{ title }}>
-  <section class="flex items-center h-full p-16">
+<Layout metadata={{ title, robots: { index: false, follow: true } }}>
+  <section class="flex items-center p-16">
     <div class="container flex flex-col items-center justify-center px-5 mx-auto my-8">
       <div class="max-w-md text-center">
-        <h2 class="mb-8 font-bold text-9xl">
-          <span class="sr-only">Error</span>
+        <h2 class="mb-8 font-heading font-bold text-9xl">
+          <span class="sr-only">错误</span>
           <span class="text-primary">404</span>
         </h2>
-        <p class="text-3xl font-semibold md:text-3xl">Sorry, we couldn't find this page.</p>
-        <p class="mt-4 mb-8 text-lg text-muted dark:text-slate-400">
-          But don't worry, you can find plenty of other things on our homepage.
-        </p>
-        <a rel="noopener noreferrer" href={getHomePermalink()} class="btn ml-4">Back to homepage</a>
+        <p class="text-2xl font-semibold md:text-3xl">这一页好像走丢了</p>
+        <p class="mt-4 mb-8 text-lg text-muted">不过没关系，首页和博客里还有很多值得看看的东西。</p>
+        <div class="flex flex-wrap justify-center gap-3">
+          <a rel="noopener noreferrer" href={getHomePermalink()} class="btn btn-primary">回到首页</a>
+          <a rel="noopener noreferrer" href={getBlogPermalink()} class="btn btn-secondary">去博客看看</a>
+        </div>
       </div>
     </div>
   </section>

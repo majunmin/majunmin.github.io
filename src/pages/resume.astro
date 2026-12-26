@@ -1,0 +1,368 @@
+---
+import { Icon } from 'astro-icon/components';
+import Layout from '~/layouts/PageLayout.astro';
+import StructuredData from '~/components/common/StructuredData.astro';
+import Image from '~/components/common/Image.astro';
+import { profile, features } from '~/data/site';
+import { resume } from '~/data/resume';
+import { findImage } from '~/utils/images';
+import { SITE } from 'astrowind:config';
+
+// 履历模块被隐藏时（src/data/site.ts 中的 features.resume = false），直接访问 /resume 显示 404。
+if (!features.resume) {
+  return Astro.rewrite('/404');
+}
+
+const metadata = {
+  title: '履历',
+  description: `${profile.name}的履历：个人简介、工作经历、项目经验、教育背景与技能。`,
+};
+
+const avatar = profile.avatar ? await findImage(profile.avatar) : null;
+const monogram = profile.name.trim().charAt(0) || '我';
+
+const personSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: profile.name,
+  jobTitle: profile.role,
+  description: resume.summary.join(' '),
+  email: `mailto:${profile.email}`,
+  url: SITE?.site,
+  ...(profile.github ? { sameAs: [profile.github] } : {}),
+  address: { '@type': 'PostalAddress', addressLocality: profile.location },
+};
+---
+
+<Layout metadata={metadata}>
+  <StructuredData slot="head" schema={personSchema} />
+
+  <section class="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14 lg:py-16">
+    <!-- 名片 -->
+    <header
+      class="rounded-3xl border border-black/5 bg-white/70 p-6 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-10"
+    >
+      <div class="flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-8">
+        <div class="shrink-0">
+          {
+            avatar && typeof avatar === 'object' ? (
+              <Image
+                src={avatar}
+                alt={`${profile.name}的头像`}
+                class="h-24 w-24 rounded-2xl object-cover shadow-md sm:h-28 sm:w-28"
+                width={224}
+                height={224}
+                layout="cover"
+                format="webp"
+                loading="eager"
+              />
+            ) : (
+              <div
+                class="flex h-24 w-24 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-secondary font-heading text-4xl font-bold text-white shadow-md sm:h-28 sm:w-28 sm:text-5xl"
+                aria-hidden="true"
+              >
+                {monogram}
+              </div>
+            )
+          }
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold tracking-[0.22em] text-primary uppercase">Resume</p>
+          <h1 class="mt-2 font-heading text-3xl font-bold tracking-tight text-heading sm:text-4xl">{profile.name}</h1>
+          <p class="mt-2 text-lg font-medium text-default">{profile.role}</p>
+          <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
+            <span class="inline-flex items-center gap-1.5">
+              <Icon name="tabler:map-pin" class="h-4 w-4" />
+              {profile.location}
+            </span>
+            <a class="inline-flex items-center gap-1.5 hover:text-primary" href={`mailto:${profile.email}`}>
+              <Icon name="tabler:mail" class="h-4 w-4" />
+              {profile.email}
+            </a>
+            <a
+              class="inline-flex items-center gap-1.5 hover:text-primary"
+              href={profile.github}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Icon name="tabler:brand-github" class="h-4 w-4" />
+              GitHub
+            </a>
+          </div>
+        </div>
+
+        <div class="no-print flex shrink-0 flex-wrap gap-3">
+          <a href={`mailto:${profile.email}`} class="btn btn-primary px-5 py-2.5 text-sm font-semibold">
+            <Icon name="tabler:mail" class="mr-1.5 h-4 w-4" />
+            联系我
+          </a>
+          <button
+            type="button"
+            data-aw-print
+            class="btn btn-secondary px-5 py-2.5 text-sm"
+            aria-label="打印或另存为 PDF"
+          >
+            <Icon name="tabler:printer" class="mr-1.5 h-4 w-4" />
+            下载 PDF
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-8 grid grid-cols-2 gap-4 border-t border-black/5 pt-6 dark:border-white/10 sm:grid-cols-4">
+        {
+          resume.stats.map((stat) => (
+            <div>
+              <div class="font-heading text-3xl font-bold text-primary">{stat.value}</div>
+              <div class="mt-1 text-sm text-muted">{stat.label}</div>
+            </div>
+          ))
+        }
+      </div>
+    </header>
+
+    <div class="mt-8 grid gap-8 lg:grid-cols-12">
+      <!-- 主栏 -->
+      <div class="space-y-8 lg:col-span-8">
+        <section
+          class="rounded-3xl border border-black/5 bg-white/70 p-6 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-8"
+        >
+          <h2 class="flex items-center gap-2 font-heading text-2xl font-bold tracking-tight text-heading">
+            <Icon name="tabler:user" class="h-5 w-5 text-primary" />
+            个人简介
+          </h2>
+          <div class="mt-4 space-y-3 leading-relaxed text-default/90">
+            {resume.summary.map((paragraph) => <p>{paragraph}</p>)}
+          </div>
+        </section>
+
+        <section
+          class="rounded-3xl border border-black/5 bg-white/70 p-6 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-8"
+        >
+          <h2 class="flex items-center gap-2 font-heading text-2xl font-bold tracking-tight text-heading">
+            <Icon name="tabler:briefcase" class="h-5 w-5 text-primary" />
+            工作经历
+          </h2>
+          <ol class="relative mt-6 ml-1.5 border-l border-black/10 dark:border-white/10">
+            {
+              resume.experiences.map((job) => (
+                <li class="relative pb-8 pl-6 last:pb-0">
+                  <span
+                    class="absolute top-1.5 -left-[5px] h-2.5 w-2.5 rounded-full bg-primary ring-4 ring-page"
+                    aria-hidden="true"
+                  />
+                  <p class="text-sm font-semibold text-primary">{job.period}</p>
+                  <h3 class="mt-1 text-lg font-bold text-heading">
+                    {job.role}
+                    <span class="font-medium text-muted"> · {job.company}</span>
+                  </h3>
+                  {job.location && <p class="mt-0.5 text-sm text-muted">{job.location}</p>}
+                  {job.summary && <p class="mt-2 text-default/90">{job.summary}</p>}
+                  {job.highlights.length > 0 && (
+                    <ul class="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted marker:text-primary/60">
+                      {job.highlights.map((item) => (
+                        <li>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {job.tags && job.tags.length > 0 && (
+                    <ul class="mt-3 flex flex-wrap gap-2">
+                      {job.tags.map((tag) => (
+                        <li class="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary dark:bg-primary/15">
+                          {tag}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))
+            }
+          </ol>
+        </section>
+
+        <section
+          class="rounded-3xl border border-black/5 bg-white/70 p-6 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-8"
+        >
+          <h2 class="flex items-center gap-2 font-heading text-2xl font-bold tracking-tight text-heading">
+            <Icon name="tabler:folders" class="h-5 w-5 text-primary" />
+            项目经历
+          </h2>
+          <div class="mt-6 space-y-5">
+            {
+              resume.projects.map((project) => (
+                <article class="rounded-2xl border border-black/5 p-5 dark:border-white/10">
+                  <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <h3 class="text-lg font-bold text-heading">{project.name}</h3>
+                    {project.period && <span class="text-sm text-muted">{project.period}</span>}
+                  </div>
+                  {project.role && <p class="mt-0.5 text-sm font-medium text-primary">{project.role}</p>}
+                  <p class="mt-2 text-sm leading-relaxed text-default/90">{project.description}</p>
+                  {project.highlights && project.highlights.length > 0 && (
+                    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted marker:text-primary/60">
+                      {project.highlights.map((item) => (
+                        <li>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {project.tech && project.tech.length > 0 && (
+                    <ul class="mt-3 flex flex-wrap gap-2">
+                      {project.tech.map((tech) => (
+                        <li class="rounded-md bg-black/[0.04] px-2 py-0.5 text-xs font-medium text-muted dark:bg-white/[0.06]">
+                          {tech}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </article>
+              ))
+            }
+          </div>
+        </section>
+
+        <section
+          class="rounded-3xl border border-black/5 bg-white/70 p-6 shadow-sm dark:border-white/10 dark:bg-white/[0.03] sm:p-8"
+        >
+          <h2 class="flex items-center gap-2 font-heading text-2xl font-bold tracking-tight text-heading">
+            <Icon name="tabler:school" class="h-5 w-5 text-primary" />
+            教育背景
+          </h2>
+          <div class="mt-5 space-y-4">
+            {
+              resume.education.map((edu) => (
+                <div>
+                  <p class="text-sm font-semibold text-primary">{edu.period}</p>
+                  <h3 class="mt-1 text-lg font-bold text-heading">
+                    {edu.school}
+                    <span class="font-medium text-muted">
+                      {' '}
+                      · {edu.degree}
+                      {edu.major ? ` · ${edu.major}` : ''}
+                    </span>
+                  </h3>
+                  {edu.notes && edu.notes.length > 0 && (
+                    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted marker:text-primary/60">
+                      {edu.notes.map((note) => (
+                        <li>{note}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))
+            }
+          </div>
+        </section>
+      </div>
+
+      <!-- 侧栏 -->
+      <aside class="space-y-8 lg:col-span-4">
+        <section
+          class="rounded-3xl border border-black/5 bg-white/70 p-6 shadow-sm dark:border-white/10 dark:bg-white/[0.03]"
+        >
+          <h2 class="flex items-center gap-2 font-heading text-xl font-bold tracking-tight text-heading">
+            <Icon name="tabler:tools" class="h-5 w-5 text-primary" />
+            技能
+          </h2>
+          <div class="mt-4 space-y-4">
+            {
+              resume.skills.map((skillGroup) => (
+                <div>
+                  <h3 class="text-sm font-semibold text-default">{skillGroup.group}</h3>
+                  <ul class="mt-2 flex flex-wrap gap-2">
+                    {skillGroup.items.map((item) => (
+                      <li class="rounded-lg bg-black/[0.04] px-2.5 py-1 text-sm text-default/90 dark:bg-white/[0.06]">
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            }
+          </div>
+        </section>
+
+        <section
+          class="rounded-3xl border border-black/5 bg-white/70 p-6 shadow-sm dark:border-white/10 dark:bg-white/[0.03]"
+        >
+          <h2 class="flex items-center gap-2 font-heading text-xl font-bold tracking-tight text-heading">
+            <Icon name="tabler:award" class="h-5 w-5 text-primary" />
+            证书与荣誉
+          </h2>
+          <ul class="mt-4 space-y-3">
+            {
+              resume.certificates.map((certificate) => (
+                <li>
+                  <p class="text-sm font-medium text-default">{certificate.name}</p>
+                  <p class="mt-0.5 text-xs text-muted">
+                    {certificate.issuer} · {certificate.year}
+                  </p>
+                </li>
+              ))
+            }
+          </ul>
+        </section>
+
+        <section
+          class="rounded-3xl border border-black/5 bg-white/70 p-6 shadow-sm dark:border-white/10 dark:bg-white/[0.03]"
+        >
+          <h2 class="flex items-center gap-2 font-heading text-xl font-bold tracking-tight text-heading">
+            <Icon name="tabler:language" class="h-5 w-5 text-primary" />
+            语言
+          </h2>
+          <ul class="mt-4 space-y-3">
+            {
+              resume.languages.map((language) => (
+                <li>
+                  <p class="text-sm font-medium text-default">{language.name}</p>
+                  <p class="mt-0.5 text-xs leading-relaxed text-muted">{language.level}</p>
+                </li>
+              ))
+            }
+          </ul>
+        </section>
+      </aside>
+    </div>
+
+    <p class="no-print mt-10 text-center text-sm text-muted">
+      以上是示例履历，在 <code>src/data/resume.ts</code> 里替换成你的真实经历即可。点击「下载 PDF」可打印或另存为 PDF。
+    </p>
+  </section>
+</Layout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-aw-print]').forEach((button) => {
+    button.addEventListener('click', () => window.print());
+  });
+</script>
+
+<style is:global>
+  @media print {
+    :root,
+    .dark {
+      --aw-color-bg-page: #fff;
+      --aw-color-text-heading: #111;
+      --aw-color-text-default: #222;
+      --aw-color-text-muted: #555;
+      --aw-color-primary: #2563eb;
+    }
+
+    #header,
+    footer,
+    .no-print {
+      display: none !important;
+    }
+
+    main {
+      padding: 0 !important;
+    }
+
+    section {
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+    }
+
+    .shadow-sm,
+    .shadow-md {
+      box-shadow: none !important;
+    }
+  }
+</style>

@@ -3,7 +3,7 @@ import type { InferGetStaticPropsType, GetStaticPaths } from 'astro';
 import { blogTagRobots, getStaticPathsBlogTag } from '~/utils/blog';
 
 import Layout from '~/layouts/PageLayout.astro';
-import BlogList from '~/components/blog/List.astro';
+import PostExplorer from '~/components/blog/PostExplorer.astro';
 import Headline from '~/components/blog/Headline.astro';
 import Pagination from '~/components/blog/Pagination.astro';
 import Breadcrumbs from '~/components/common/Breadcrumbs.astro';
@@ -22,16 +22,16 @@ const { page, tag } = Astro.props as Props;
 const currentPage = page.currentPage ?? 1;
 
 const breadcrumbs = [
-  { text: 'Home', href: getPermalink('/') },
-  { text: 'Blog', href: getBlogPermalink() },
+  { text: '首页', href: getPermalink('/') },
+  { text: '博客', href: getBlogPermalink() },
   ...(currentPage > 1
-    ? [{ text: `Tag: ${tag.title}`, href: getPermalink(tag.slug, 'tag') }, { text: `Page ${currentPage}` }]
-    : [{ text: `Tag: ${tag.title}` }]),
+    ? [{ text: `标签：${tag.title}`, href: getPermalink(tag.slug, 'tag') }, { text: `第 ${currentPage} 页` }]
+    : [{ text: `标签：${tag.title}` }]),
 ];
 
 const metadata = {
-  title: `Posts by tag '${tag.title}'${currentPage > 1 ? ` — Page ${currentPage} ` : ''}`,
-  description: `Articles tagged ${tag.title} on the AstroWind blog.`,
+  title: `标签：${tag.title}${currentPage > 1 ? ` — 第 ${currentPage} 页` : ''}`,
+  description: `带有「${tag.title}」标签的全部文章。`,
   robots: {
     index: blogTagRobots?.index,
     follow: blogTagRobots?.follow,
@@ -41,9 +41,9 @@ const metadata = {
 
 <Layout metadata={metadata}>
   <Breadcrumbs bar items={breadcrumbs} />
-  <section class="px-4 md:px-6 py-12 sm:py-16 lg:py-20 mx-auto max-w-4xl">
-    <Headline>Tag: {tag.title}</Headline>
-    <BlogList posts={page.data} />
+  <section class="px-4 md:px-6 py-12 sm:py-16 lg:py-20 mx-auto max-w-5xl">
+    <Headline>标签：{tag.title}</Headline>
+    <PostExplorer posts={page.data} />
     <Pagination prevUrl={page.url.prev} nextUrl={page.url.next} />
   </section>
 </Layout>

@@ -1,559 +1,363 @@
 ---
+import { Icon } from 'astro-icon/components';
 import Layout from '~/layouts/PageLayout.astro';
-
-import Hero from '~/components/widgets/Hero.astro';
-import Note from '~/components/widgets/Note.astro';
-import Features from '~/components/widgets/Features.astro';
-import QuickStart from '~/components/widgets/QuickStart.astro';
-import Features2 from '~/components/widgets/Features2.astro';
-import Timeline from '~/components/widgets/Timeline.astro';
-import Steps from '~/components/widgets/Steps.astro';
-import Content from '~/components/widgets/Content.astro';
-import BlogHighlightedPosts from '~/components/widgets/BlogHighlightedPosts.astro';
-import FAQs from '~/components/widgets/FAQs.astro';
-import Stats from '~/components/widgets/Stats.astro';
-import CallToAction from '~/components/widgets/CallToAction.astro';
-import SocialProof from '~/components/widgets/SocialProof.astro';
+import Image from '~/components/common/Image.astro';
+import AlbumCard from '~/components/gallery/AlbumCard.astro';
 import StructuredData from '~/components/common/StructuredData.astro';
-import { SITE, METADATA, I18N } from 'astrowind:config';
-import favIconSvg from '~/assets/favicons/favicon.svg';
+import { profile, features } from '~/data/site';
+import { resume } from '~/data/resume';
+import { fetchPosts } from '~/utils/blog';
+import { fetchAlbums, countPhotos } from '~/utils/gallery';
+import { getPermalink, getBlogPermalink } from '~/utils/permalinks';
+import { getFormattedDate } from '~/utils/utils';
+import { findImage } from '~/utils/images';
+import { SITE, I18N } from 'astrowind:config';
+
+const allPosts = await fetchPosts();
+const allAlbums = await fetchAlbums();
+const totalPhotos = countPhotos(allAlbums);
+
+const latestPosts = await Promise.all(
+  allPosts.slice(0, 3).map(async (post) => ({
+    ...post,
+    cover: await findImage(post.image),
+    link: getPermalink(post.permalink, 'post'),
+  }))
+);
+
+const previewAlbums = allAlbums.slice(0, 3);
+
+// 首页右侧的照片拼贴：取第一本相册的前三张照片
+const collagePhotos = await Promise.all(
+  (allAlbums[0]?.data.photos ?? []).slice(0, 3).map(async (photo) => ({
+    src: await findImage(photo.src),
+    alt: photo.alt || photo.caption || allAlbums[0].data.title,
+  }))
+);
 
 const metadata = {
-  title: 'AstroWind — Free template for creating websites with Astro + Tailwind CSS',
+  title: `${profile.siteName} — ${profile.name} 的个人博客`,
+  description: profile.intro,
   ignoreTitleTemplate: true,
 };
 
-// Structured data for the site and its publisher, built only from
-// `src/config.yaml` (`site.name`, `site.site`, `metadata.twitter.handle`), so
-// it is correct for any site made with the template. Blog posts add
-// BlogPosting on their own; the FAQs widget adds FAQPage.
-const organizationId = `${SITE?.site}/#organization`;
+const websiteId = `${SITE?.site}/#website`;
+const personId = `${SITE?.site}/#person`;
 const structuredData = [
   {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    '@id': `${SITE?.site}/#website`,
+    '@id': websiteId,
     name: SITE?.name,
     url: SITE?.site,
     inLanguage: I18N?.language,
-    publisher: { '@id': organizationId },
+    publisher: { '@id': personId },
   },
   {
     '@context': 'https://schema.org',
-    '@type': 'Organization',
-    '@id': organizationId,
-    name: SITE?.name,
+    '@type': 'Person',
+    '@id': personId,
+    name: profile.name,
+    jobTitle: profile.role,
+    description: profile.intro,
     url: SITE?.site,
-    logo: new URL(favIconSvg.src, SITE?.site).toString(),
-    ...(METADATA?.twitter?.handle ? { sameAs: [`https://x.com/${METADATA.twitter.handle.replace(/^@/, '')}`] } : {}),
+    email: `mailto:${profile.email}`,
+    ...(profile.github ? { sameAs: [profile.github] } : {}),
   },
 ];
 ---
 
 <Layout metadata={metadata}>
   <StructuredData slot="head" schema={structuredData} />
-  <!-- Hero Widget ******************* -->
 
-  <Hero
-    tagline="Free & open source"
-    actions={[
-      {
-        variant: 'primary',
-        text: 'Get template',
-        href: 'https://github.com/arthelokyo/astrowind',
-        target: '_blank',
-        icon: 'tabler:download',
-      },
-      { text: 'Learn more', href: '#features' },
-    ]}
-    image={{ src: '~/assets/images/hero-image.png', alt: 'AstroWind Hero Image' }}
-  >
-    <Fragment slot="title">
-      Free template for <span class="hidden xl:inline">creating websites with</span>
-      <span class="text-accent dark:text-white"> Astro v7</span> + Tailwind CSS
-    </Fragment>
+  <!-- 个人介绍 -->
+  <section class="mx-auto max-w-6xl px-4 pt-10 pb-14 sm:px-6 sm:pt-16 sm:pb-20">
+    <div class="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+      <div class="lg:col-span-7">
+        <p
+          class="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary dark:bg-primary/15"
+        >
+          <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
+          你好，我是{profile.name}
+        </p>
+        <h1 class="mt-5 font-heading text-4xl leading-[1.2] font-bold tracking-tight text-heading sm:text-5xl">
+          写代码，也写生活。<br />
+          <span class="text-primary">把光与时间，留在这里。</span>
+        </h1>
+        <p class="mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">{profile.intro}</p>
 
-    <Fragment slot="subtitle">
-      <span class="hidden sm:inline">
-        <span class="font-semibold">AstroWind</span> is a free, customizable and production-ready template for Astro v7 +
-        Tailwind CSS v4.</span
-      >
-      <span class="block mb-1 sm:hidden font-bold text-blue-600">AstroWind: Production-ready.</span>
-      Suitable for Startups, Small Business, SaaS websites, Professional Portfolios, Marketing websites, Landing Pages & Blogs.
-    </Fragment>
-  </Hero>
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          <a href={getBlogPermalink()} class="btn btn-primary px-6 py-3 text-base font-semibold">
+            <Icon name="tabler:book-2" class="mr-2 h-5 w-5" />
+            阅读博客
+          </a>
+          {
+            features.resume && (
+              <a href={getPermalink('/resume')} class="btn btn-secondary px-6 py-3 text-base">
+                <Icon name="tabler:file-text" class="mr-2 h-5 w-5" />
+                查看履历
+              </a>
+            )
+          }
+        </div>
 
-  <!-- SocialProof Widget ************ -->
-
-  <SocialProof
-    id="proof"
-    classes={{ container: '!pb-14 md:!pb-20' }}
-    items={[
-      {
-        value: '#1',
-        label: 'most starred Astro theme',
-        icon: 'tabler:star-filled',
-        color: 'text-amber-400',
-        href: 'https://github.com/arthelokyo/astrowind',
-      },
-      { value: '100', label: 'Lighthouse score', icon: 'tabler:gauge', color: 'text-emerald-500' },
-      { value: 'MIT', label: 'licensed, free to use', icon: 'tabler:license', color: 'text-sky-500' },
-    ]}
-  />
-
-  <!-- QuickStart Widget ************* -->
-
-  <QuickStart
-    id="quick-start"
-    classes={{ icon: 'bg-green-600 dark:bg-green-700' }}
-    tagline="TL;DR"
-    title="One command. That is the whole setup."
-    subtitle="For the people who scroll past the features and ask “how do I run it?”. This is how."
-    commands={['npm create astro@latest -- --template arthelokyo/astrowind']}
-    items={[
-      {
-        title: 'Two minutes, one terminal',
-        description:
-          'Answer the prompts, run <code>npm run dev</code>, open localhost:4321. The demo site is now yours to edit. The only requirement is a current Node.js.',
-        icon: 'tabler:terminal-2',
-      },
-      {
-        title: 'AI-ready out of the box',
-        description:
-          'An <code>AGENTS.md</code> and step-by-step skills tell Claude Code, Cursor or any coding assistant how this template works. Ask it for a page; it knows where things go.',
-        icon: 'tabler:sparkles',
-      },
-      {
-        title: 'Free, MIT licensed, no strings',
-        description:
-          'Use it for client work, side projects or the company site. Star the repo if it saves you an afternoon.',
-        icon: 'tabler:license',
-      },
-    ]}
-  >
-    <Fragment slot="bg">
-      <div
-        class="absolute inset-0 bg-[radial-gradient(60%_55%_at_15%_20%,rgb(129_140_248/0.28),transparent_65%),radial-gradient(50%_50%_at_85%_25%,rgb(244_114_182/0.22),transparent_65%)] dark:bg-[radial-gradient(60%_55%_at_15%_20%,rgb(99_102_241/0.25),transparent_65%),radial-gradient(50%_50%_at_85%_25%,rgb(217_70_239/0.18),transparent_65%)]"
-      >
+        <ul class="mt-8 flex items-center gap-1">
+          {
+            profile.socials.map((social) => (
+              <li>
+                <a
+                  href={
+                    social.href.startsWith('mailto:') || social.href.startsWith('http')
+                      ? social.href
+                      : getPermalink(social.href)
+                  }
+                  class="inline-flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-black/5 hover:text-primary dark:hover:bg-white/10"
+                  aria-label={social.label}
+                  title={social.label}
+                >
+                  <Icon name={social.icon} class="h-5 w-5" />
+                </a>
+              </li>
+            ))
+          }
+          <li class="ml-3 text-sm text-muted">{profile.location}</li>
+        </ul>
       </div>
-    </Fragment>
-  </QuickStart>
 
-  <!-- Features Widget *************** -->
+      <div class="lg:col-span-5">
+        {
+          collagePhotos.length >= 3 ? (
+            <div class="relative">
+              <div class="grid aspect-[4/3] grid-cols-5 grid-rows-2 gap-3 sm:gap-4">
+                {collagePhotos.map((photo, index) => (
+                  <a
+                    href={getPermalink('/gallery')}
+                    class:list={[
+                      'group relative block overflow-hidden rounded-2xl bg-gray-100 shadow-sm ring-1 ring-black/5 dark:bg-slate-800 dark:ring-white/10',
+                      index === 0 ? 'col-span-3 row-span-2' : 'col-span-2',
+                    ]}
+                  >
+                    {photo.src && (
+                      <Image
+                        src={photo.src}
+                        alt={photo.alt}
+                        class="absolute inset-0 h-full w-full object-cover transition duration-700 ease-out group-hover:scale-105"
+                        widths={[400, 640, 900]}
+                        sizes="(max-width: 1023px) 50vw, 30vw"
+                        layout="cover"
+                        format="webp"
+                        loading="eager"
+                      />
+                    )}
+                  </a>
+                ))}
+              </div>
+              <a
+                href={getPermalink('/gallery')}
+                class="absolute -bottom-4 left-4 inline-flex items-center gap-2 rounded-full bg-page/95 px-4 py-2 text-sm font-medium text-heading shadow-lg ring-1 ring-black/5 backdrop-blur transition hover:text-primary dark:ring-white/10"
+              >
+                <Icon name="tabler:photo" class="h-4 w-4 text-primary" />
+                相册 · {allAlbums.length} 本 / {totalPhotos} 张
+              </a>
+            </div>
+          ) : (
+            <div class="flex aspect-[4/3] items-center justify-center rounded-3xl bg-gradient-to-br from-primary to-secondary">
+              <span class="font-heading text-8xl font-bold text-white/95">{profile.name.charAt(0)}</span>
+            </div>
+          )
+        }
+      </div>
+    </div>
 
-  <Features
-    id="features"
-    tagline="Features"
-    title="What you get with AstroWind"
-    subtitle="One of the most professional and comprehensive templates currently on the market. Most starred & forked Astro theme in 2022, 2023, 2024 and 2025."
-    items={[
-      {
-        title: 'Astro + Tailwind CSS Integration',
-        description:
-          'A seamless integration between two great frameworks that offer high productivity, performance and versatility. Now powered by Tailwind CSS v4.',
-        icon: 'tabler:brand-tailwind',
-      },
-      {
-        title: 'Ready-to-use Components',
-        description:
-          'Widgets made with Tailwind CSS v4 ready to be used in Marketing Websites, SaaS, Blogs, Personal Profiles, Small Business...',
-        icon: 'tabler:components',
-      },
-      {
-        title: 'Best Practices',
-        description:
-          'Creating secure, efficient, and user-friendly websites that deliver exceptional experiences and lasting value.',
-        icon: 'tabler:list-check',
-      },
-      {
-        title: 'Excellent Page Speed',
-        description:
-          'Having a good page speed impacts organic search ranking, improves user experience (UI/UX) and increase conversion rates.',
-        icon: 'tabler:rocket',
-      },
-      {
-        title: 'Search Engine Optimization (SEO)',
-        description:
-          "SEO lies in its ability to enhance a website's visibility, driving organic traffic and enabling it to reach a wider audience.",
-        icon: 'tabler:arrows-right-left',
-      },
-      {
-        title: 'Open to new ideas and contributions',
-        description:
-          'Embracing a culture that is open to new ideas and contributions is integral fostering innovation, collaboration, and a dynamic user experience.',
-        icon: 'tabler:bulb',
-      },
-    ]}
-  />
+    <!-- 数字概览 -->
+    <dl class="mt-14 grid grid-cols-2 gap-6 border-t border-black/10 pt-8 dark:border-white/10 sm:grid-cols-4">
+      <div>
+        <dt class="text-sm text-muted">写下的文章</dt>
+        <dd class="mt-1 font-heading text-3xl font-bold text-heading">
+          {allPosts.length}
+          <span class="text-base font-medium text-muted">篇</span>
+        </dd>
+      </div>
+      <div>
+        <dt class="text-sm text-muted">整理的相册</dt>
+        <dd class="mt-1 font-heading text-3xl font-bold text-heading">
+          {allAlbums.length}
+          <span class="text-base font-medium text-muted">本</span>
+        </dd>
+      </div>
+      <div>
+        <dt class="text-sm text-muted">收藏的照片</dt>
+        <dd class="mt-1 font-heading text-3xl font-bold text-heading">
+          {totalPhotos}
+          <span class="text-base font-medium text-muted">张</span>
+        </dd>
+      </div>
+      <div>
+        <dt class="text-sm text-muted">最近更新</dt>
+        <dd class="mt-1 font-heading text-3xl font-bold text-heading">
+          {allPosts[0] ? getFormattedDate(allPosts[0].publishDate) : '—'}
+        </dd>
+      </div>
+    </dl>
+  </section>
 
-  <!-- Content Widget **************** -->
+  <!-- 最新文章 -->
+  <section class="border-t border-black/5 bg-black/[0.02] py-14 dark:border-white/10 dark:bg-white/[0.02] sm:py-20">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="mb-2 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Writing</p>
+          <h2 class="font-heading text-3xl font-bold tracking-tight text-heading sm:text-4xl">最近写下的</h2>
+        </div>
+        <a
+          href={getBlogPermalink()}
+          class="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+        >
+          全部文章
+          <Icon name="tabler:arrow-right" class="h-4 w-4" />
+        </a>
+      </div>
 
-  <Content
-    isReversed
-    tagline="Inside template"
-    title="AstroWind's Blueprint: Fun Meets Functionality!"
-    items={[
       {
-        title: 'Built on top of Astro v7',
-        description:
-          'Benefiting from the performance and developer-friendly features of this modern static site generator.',
-      },
-      {
-        title: 'Styled using Tailwind CSS v4',
-        description:
-          'Facilitating rapid design and consistent styling with this highly popular utility-first CSS framework.',
-      },
-      {
-        title: 'Cross-browser compatibility',
-        description:
-          'Ensure your website looks and functions consistently across various web browsers, delivering a seamless experience to all users.',
-      },
-    ]}
-    image={{
-      src: 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80',
-      alt: 'Colorful Image',
-    }}
-  >
-    <Fragment slot="content">
-      <h3 class="text-2xl font-bold tracking-tight dark:text-white sm:text-3xl mb-2">Building on modern foundations</h3>
-      Gain a competitive advantage by incorporating industry leading practices
-    </Fragment>
+        latestPosts.length > 0 ? (
+          <div class="mt-8 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+            {latestPosts.map((post) => (
+              <article class="group flex flex-col overflow-hidden rounded-2xl bg-page shadow-sm ring-1 ring-black/5 transition hover:shadow-lg dark:ring-white/10">
+                <a href={post.link} class="relative block aspect-[16/10] overflow-hidden bg-gray-100 dark:bg-slate-800">
+                  {post.cover && (
+                    <Image
+                      src={post.cover}
+                      alt={post.imageAlt || post.title}
+                      class="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-105"
+                      widths={[400, 640, 900]}
+                      sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw"
+                      layout="cover"
+                      format="webp"
+                    />
+                  )}
+                </a>
+                <div class="flex flex-1 flex-col p-5">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                    <time datetime={post.publishDate.toISOString()}>{getFormattedDate(post.publishDate)}</time>
+                    {post.category && <span class="text-primary">{post.category.title}</span>}
+                    {post.readingTime && <span>约 {post.readingTime} 分钟</span>}
+                  </div>
+                  <h3 class="mt-2 font-heading text-xl font-bold leading-snug text-heading">
+                    <a href={post.link} class="transition hover:text-primary">
+                      {post.title}
+                    </a>
+                  </h3>
+                  {post.excerpt && <p class="mt-2 line-clamp-3 text-sm leading-relaxed text-muted">{post.excerpt}</p>}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p class="mt-8 rounded-2xl border border-dashed border-black/10 p-8 text-muted dark:border-white/15">
+            还没有文章。在 <code>src/data/post/</code> 下新建一个 Markdown 文件，就能发布第一篇文章。
+          </p>
+        )
+      }
+    </div>
+  </section>
 
-    <Fragment slot="bg">
-      <div class="absolute inset-0 bg-blue-50 dark:bg-transparent"></div>
-    </Fragment>
-  </Content>
+  <!-- 相册预览 -->
+  <section class="py-14 sm:py-20">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="mb-2 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Gallery</p>
+          <h2 class="font-heading text-3xl font-bold tracking-tight text-heading sm:text-4xl">镜头里的日常</h2>
+        </div>
+        <a
+          href={getPermalink('/gallery')}
+          class="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+        >
+          查看全部相册
+          <Icon name="tabler:arrow-right" class="h-4 w-4" />
+        </a>
+      </div>
 
-  <!-- Content Widget **************** -->
+      {
+        previewAlbums.length > 0 ? (
+          <div class="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {previewAlbums.map((album) => (
+              <AlbumCard album={album} />
+            ))}
+          </div>
+        ) : (
+          <p class="mt-8 rounded-2xl border border-dashed border-black/10 p-8 text-muted dark:border-white/15">
+            还没有相册。在 <code>src/data/album/</code> 下新建一个 Markdown 文件，就能发布第一本相册。
+          </p>
+        )
+      }
+    </div>
+  </section>
 
-  <Content
-    isAfterContent
-    items={[
-      {
-        title: 'High level of customization',
-        description: `Tailor the template effortlessly to match your brand's identity and requirements, making your website distinct and saving you time.`,
-      },
-      {
-        title: 'Multiple layout possibilities',
-        description:
-          'Explore various layout options to find the structure that best presents your content, enhancing user engagement and navigation.',
-      },
-      {
-        title: 'Fully responsive design',
-        description:
-          "Ensure your website's optimal performance on various devices and screen sizes, providing a consistent and enjoyable user experience.",
-      },
-      {
-        title: 'Integration of media',
-        description:
-          'Seamlessly incorporate images, videos, and multimedia elements that enhance your content and engage visitors effectively.',
-      },
-    ]}
-    image={{
-      src: 'https://images.unsplash.com/photo-1616674282942-2835e62d612e?auto=format&fit=crop&w=1600&q=80',
-      alt: 'Printed website wireframes on a black table',
-    }}
-  >
-    <Fragment slot="content">Ensure your online presence truly represents you.</Fragment>
+  <!-- 履历速览（features.resume 为 false 时隐藏） -->
+  {
+    features.resume && (
+      <section class="border-t border-black/5 bg-black/[0.02] py-14 dark:border-white/10 dark:bg-white/[0.02] sm:py-20">
+        <div class="mx-auto max-w-6xl px-4 sm:px-6">
+          <div class="grid gap-10 lg:grid-cols-12 lg:items-center">
+            <div class="lg:col-span-5">
+              <p class="mb-2 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Resume</p>
+              <h2 class="font-heading text-3xl font-bold tracking-tight text-heading sm:text-4xl">
+                关于工作，也关于我
+              </h2>
+              <p class="mt-4 leading-relaxed text-muted">{resume.summary[0]}</p>
+              <a href={getPermalink('/resume')} class="btn btn-primary mt-6 px-6 py-3 text-base font-semibold">
+                <Icon name="tabler:file-text" class="mr-2 h-5 w-5" />
+                查看完整履历
+              </a>
+            </div>
 
-    <Fragment slot="bg">
-      <div class="absolute inset-0 bg-blue-50 dark:bg-transparent"></div>
-    </Fragment>
-  </Content>
+            <div class="lg:col-span-7">
+              <ol class="relative ml-1.5 border-l border-black/10 dark:border-white/10">
+                {resume.experiences.slice(0, 3).map((job) => (
+                  <li class="relative pb-7 pl-6 last:pb-0">
+                    <span
+                      class="absolute top-1.5 -left-[5px] h-2.5 w-2.5 rounded-full bg-primary ring-4 ring-page"
+                      aria-hidden="true"
+                    />
+                    <p class="text-sm font-semibold text-primary">{job.period}</p>
+                    <h3 class="mt-1 text-lg font-bold text-heading">
+                      {job.role}
+                      <span class="font-medium text-muted"> · {job.company}</span>
+                    </h3>
+                    {job.summary && <p class="mt-1 text-sm text-muted">{job.summary}</p>}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+    )
+  }
 
-  <!-- Content Widget **************** -->
-
-  <Content
-    isReversed
-    isAfterContent
-    items={[
-      {
-        title: 'Enhanced user engagement',
-        description:
-          'Captivate your audience with interactive elements, intuitive navigation, and visually appealing layouts, encouraging longer visits.',
-      },
-      {
-        title: 'Continuous improvement',
-        description:
-          'Ensure your website stays aligned with the latest trends and technologies through regular updates and enhancements.',
-      },
-      {
-        title: 'Time and resource efficiency',
-        description:
-          'Skip the time-consuming process of building a website from scratch and launch your online presence sooner with AstroWind.',
-      },
-      {
-        title: 'Community support',
-        description: `Join the growing AstroWind community for insights, resources, and assistance, ensuring you're never alone on your web development journey.`,
-      },
-    ]}
-    image={{
-      src: 'https://images.unsplash.com/photo-1611462985358-60d3498e0364?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80',
-      alt: 'Astronauts Image',
-    }}
-  >
-    <Fragment slot="content">Designed to foster growth and success.</Fragment>
-
-    <Fragment slot="bg">
-      <div class="absolute inset-0 bg-blue-50 dark:bg-transparent"></div>
-    </Fragment>
-  </Content>
-
-  <!-- Steps Widget ****************** -->
-
-  <Steps
-    title="Get your dream website up and running in no time with AstroWind."
-    items={[
-      {
-        title: 'Step 1: <span class="font-medium">Download</span>',
-        description:
-          "Kickstart with GitHub! Either fork the AstroWind template or simply click 'Use this template'. Your canvas awaits, ready for your digital masterpiece. In just a few clicks, you've already set the foundation.",
-        icon: 'tabler:package',
-      },
-      {
-        title: 'Step 2: <span class="font-medium">Add content</span>',
-        description:
-          "Pour your vision into it. Add images, text, and all that jazz to breathe life into your digital space. Remember, it's the content that tells your story, so make it captivating.",
-        icon: 'tabler:letter-case',
-      },
-      {
-        title: 'Step 3: <span class="font-medium">Customize styles</span>',
-        description:
-          'Give it your personal touch. Tailor colors, fonts, and layouts until it feels just right. Your unique flair, amplified by AstroWind! Precision in design ensures a seamless user experience.',
-        icon: 'tabler:paint',
-      },
-      {
-        title: 'Ready!',
-        icon: 'tabler:check',
-      },
-    ]}
-    image={{
-      src: 'https://images.unsplash.com/photo-1616198814651-e71f960c3180?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=987&q=80',
-      alt: 'Steps image',
-    }}
-  />
-
-  <!-- Features2 Widget ************** -->
-
-  <Features2
-    title="Most used widgets"
-    subtitle="Provides frequently used components for building websites using Tailwind CSS v4"
-    tagline="Components"
-    items={[
-      {
-        title: 'Headers',
-        description: "Ever tried driving without GPS? Boom! That's why websites need headers for direction.",
-        icon: 'flat-color-icons:template',
-      },
-      {
-        title: 'Heros',
-        description:
-          "Picture a superhero landing – epic, right? That's the job of a Hero section, making grand entrances!",
-        icon: 'flat-color-icons:gallery',
-      },
-      {
-        title: 'Features',
-        description:
-          'Where websites strut their stuff and show off superpowers. No holding back on the bragging rights here!',
-        icon: 'flat-color-icons:approval',
-      },
-      {
-        title: 'Content',
-        description:
-          "Dive into the meat and potatoes of a site; without it, you'd just be window shopping. Content is king.",
-        icon: 'flat-color-icons:document',
-      },
-      {
-        title: 'Call-to-Action',
-        description:
-          'That enthusiastic friend who\'s always urging, "Do it! Do it!"? Yeah, that\'s this button nudging you towards adventure.',
-        icon: 'flat-color-icons:advertising',
-      },
-      {
-        title: 'Pricing',
-        description: 'Behold the dessert menu of the website world. Tempting choices await, can you resist?',
-        icon: 'flat-color-icons:currency-exchange',
-      },
-      {
-        title: 'Testimonial',
-        description: 'Step into the gossip corner! Here, other visitors spill the beans and share the juicy details.',
-        icon: 'flat-color-icons:voice-presentation',
-      },
-      {
-        title: 'Contact',
-        description:
-          'Like a digital mailbox, but faster! Drop a line, ask a question, or send a virtual high-five. Ding! Message in.',
-        icon: 'flat-color-icons:business-contact',
-      },
-      {
-        title: 'Footers',
-        description: "The footer's like the credits of a movie but sprinkled with easter eggs. Time to hunt!",
-        icon: 'flat-color-icons:database',
-      },
-    ]}
-  >
-    <Fragment slot="bg">
-      <div class="absolute inset-0 bg-blue-50 dark:bg-transparent"></div>
-    </Fragment>
-  </Features2>
-
-  <!-- Timeline Widget **************** -->
-
-  <Timeline
-    id="story"
-    layout="alternate"
-    tagline="Our story"
-    title="One template, since 2022"
-    subtitle="Started before Astro 1.0 shipped, shaped by every Astro release since, and by the people who kept sending pull requests."
-    items={[
-      {
-        date: 'June 2022',
-        title: 'A template for a framework still in beta',
-        description:
-          'AstroWind starts on Astro 1.0 beta with a handful of pages, a few widgets and one idea: a website can be fast, simple and good-looking at the same time.',
-        icon: 'tabler:rocket',
-      },
-      {
-        date: '2022',
-        title: 'The most starred Astro theme, in its first year',
-        description:
-          'By December it is the most starred theme in the Astro ecosystem, a place it would hold year after year. The first pull requests from strangers arrive, and they keep coming.',
-        icon: 'tabler:star-filled',
-      },
-      {
-        date: '2022–2023',
-        title: 'The busiest stretch',
-        description:
-          'Astro grows fast and the template grows with it: collections for content, better images, page transitions. The blog matures, the widgets double, the road to 1.0 begins, and more people than ever send pull requests.',
-        icon: 'tabler:users-group',
-      },
-      {
-        date: '2024',
-        title: 'Polish',
-        description:
-          'Astro 4, and a year of small, careful improvements, most of them sent in by contributors: accessibility, tooling, ways to edit and ways to deploy. Three thousand stars by September.',
-        icon: 'tabler:puzzle',
-      },
-      {
-        date: '2025',
-        title: 'Steady, and quieter',
-        description:
-          'Astro 5 and regular updates. Fewer commits, nothing broken, and the stars kept coming: five thousand by October.',
-        icon: 'tabler:refresh',
-      },
-      {
-        date: '2026',
-        title: 'Astro 7 and Tailwind CSS 4',
-        description:
-          'Two framework majors in one year. The template gets a new generation of widgets, complete landing pages, a blog that finally reads like documentation, and a guide so coding assistants know their way around.',
-        icon: 'tabler:sparkles',
-      },
-      {
-        date: '2026',
-        title: 'Release v1',
-        description:
-          'Four years after the first commit, the demo has no placeholders left: every page, every landing page and every post is real, and the template is ready for whatever comes next.',
-        icon: 'tabler:circle-check-filled',
-        highlight: true,
-      },
-      { icon: 'tabler:dots', ghost: true },
-    ]}
-  />
-
-  <!-- Note Widget ******************* -->
-
-  <Note title="Philosophy:" description="Simplicity, Best Practices and High Performance" />
-
-  <!-- HighlightedPosts Widget ******* -->
-
-  <BlogHighlightedPosts
-    title="Find out more content in our Blog"
-    postIds={[
-      'get-started-website-with-astro-tailwind-css',
-      'how-to-customize-astrowind-to-your-brand',
-      'useful-resources-to-create-websites',
-      'landing',
-    ]}
-    information={`The blog is used to display AstroWind documentation.
-                        Each new article will be an important step that you will need to know to be an expert in creating a website using Astro v7 + Tailwind CSS v4.
-                        Astro is a very interesting technology. Thanks.
-                `}
-  />
-
-  <!-- FAQs Widget ******************* -->
-
-  <FAQs
-    id="faqs"
-    title="Frequently Asked Questions"
-    subtitle="The questions people ask before they clone the repository, answered briefly. For step-by-step tasks, the repository ships skills your AI coding assistant can follow."
-    tagline="FAQs"
-    schema
-    items={[
-      {
-        title: 'What is AstroWind?',
-        description:
-          'A free, open-source template for Astro and Tailwind CSS: a static site with a header, footer, twenty-plus reusable widgets, a Markdown/MDX blog, dark mode, RTL support, image optimisation, SEO metadata and an RSS feed, ready to be customised and deployed anywhere static files are served.',
-      },
-      {
-        title: 'What do I need to start?',
-        description:
-          'A current Node.js (the exact minimum is in <code>package.json</code>) and a terminal. Run <code>npm create astro@latest -- --template arthelokyo/astrowind</code>, then <code>npm run dev</code>. Site name, URL, metadata and blog options live in <code>src/config.yaml</code>; colours and fonts in <code>src/components/CustomStyles.astro</code>.',
-      },
-      {
-        title: 'Can I use it for a site without a blog?',
-        description:
-          'Yes. Set <code>apps.blog.isEnabled: false</code> in <code>src/config.yaml</code> and the blog routes, the RSS feed and the post widgets disappear from the build. The rest of the template is unaffected.',
-      },
-      {
-        title: 'How do I change colours, fonts and the logo?',
-        description:
-          'Colours are CSS variables in <code>src/components/CustomStyles.astro</code> (light and dark), fonts are configured in <code>astro.config.ts</code> through Astro’s Fonts API, and the logo is <code>src/components/Logo.astro</code>. The same variables also feed the shadcn/ui-compatible tokens, so shadcn-style components pick up your theme.',
-      },
-      {
-        title: 'Does it work with an AI coding assistant?',
-        description:
-          'It is built for it. The repository includes <code>AGENTS.md</code> with the project conventions and a <code>.agents/skills/</code> folder with step-by-step guides for common tasks (disable the blog, set an Open Graph image, deploy under a base path, connect a CMS, deploy to Cloudflare…), so tools like Claude Code, Codex or Cursor can do them reliably.',
-      },
-      {
-        title: 'Where can I deploy it and what does it cost?',
-        description:
-          'Anywhere that serves static files: Vercel, Netlify, Cloudflare, GitHub Pages, an nginx container (a Dockerfile is included) or your own server. The template is MIT licensed and free for personal and commercial projects.',
-      },
-    ]}
-  />
-
-  <!-- Stats Widget ****************** -->
-
-  <Stats
-    id="stats"
-    countUp
-    stats={[
-      { title: 'GitHub stars', amount: '6K' },
-      { title: 'Forks', amount: '1.7K' },
-      { title: 'Ready-made widgets', amount: '34' },
-      { title: 'Lighthouse score', amount: '100' },
-    ]}
-  />
-
-  <!-- CallToAction Widget *********** -->
-
-  <CallToAction
-    actions={[
-      {
-        variant: 'primary',
-        text: 'Get template',
-        href: 'https://github.com/arthelokyo/astrowind',
-        target: '_blank',
-        icon: 'tabler:download',
-      },
-    ]}
-  >
-    <Fragment slot="title">
-      Astro&nbsp;+&nbsp;<br class="block sm:hidden" /><span class="sm:whitespace-nowrap">Tailwind CSS</span>
-    </Fragment>
-
-    <Fragment slot="subtitle">
-      Free, open source and production-ready. <br class="hidden md:inline" />Clone it, replace the content and deploy.
-    </Fragment>
-  </CallToAction>
+  <!-- 联系 -->
+  <section class="py-14 sm:py-20">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <div
+        class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-secondary px-6 py-10 text-white shadow-lg sm:px-12 sm:py-14"
+      >
+        <div class="relative z-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+          <div>
+            <h2 class="font-heading text-2xl font-bold tracking-tight sm:text-3xl">
+              想聊聊技术、摄影，或者只是打个招呼？
+            </h2>
+            <p class="mt-2 max-w-xl text-white/85">欢迎给我写信，我通常会在看到后的第一时间回复。</p>
+          </div>
+          <a
+            href={`mailto:${profile.email}`}
+            class="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-6 py-3 text-base font-semibold text-primary shadow-sm transition hover:bg-white/90"
+          >
+            <Icon name="tabler:mail" class="h-5 w-5" />
+            {profile.email}
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
 </Layout>

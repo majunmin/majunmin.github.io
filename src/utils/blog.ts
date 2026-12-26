@@ -42,7 +42,7 @@ const generatePermalink = async ({
 
 const getNormalizedPost = async (post: CollectionEntry<'post'>): Promise<Post> => {
   const { id, data } = post;
-  const { Content, remarkPluginFrontmatter } = await render(post);
+  const { Content, remarkPluginFrontmatter, headings } = await render(post);
 
   const {
     publishDate: rawPublishDate = new Date(),
@@ -99,6 +99,8 @@ const getNormalizedPost = async (post: CollectionEntry<'post'>): Promise<Post> =
     // or 'content' in case you consume from API
 
     readingTime: remarkPluginFrontmatter?.readingTime,
+
+    headings: headings,
   };
 };
 
@@ -246,6 +248,83 @@ export const getStaticPathsBlogTag = async ({ paginate }: { paginate: PaginateFu
 };
 
 /** */
+/** 分类 / 标签的汇总信息，用于导航下拉与总览页。 */
+export interface TaxonomySummary {
+  slug: string;
+  title: string;
+  count: number;
+  latestDate: Date;
+}
+
+/** 全部分类，按文章数从多到少排序。 */
+export const fetchCategories = async (): Promise<Array<TaxonomySummary>> => {
+  const posts = await fetchPosts();
+  const map = new Map<string, TaxonomySummary>();
+
+  for (const post of posts) {
+    if (!post.category?.slug) continue;
+    const existing = map.get(post.category.slug);
+    if (existing) {
+      existing.count += 1;
+      if (post.publishDate > existing.latestDate) existing.latestDate = post.publishDate;
+    } else {
+      map.set(post.category.slug, {
+        slug: post.category.slug,
+        title: post.category.title,
+        count: 1,
+        latestDate: post.publishDate,
+      });
+    }
+  }
+
+  return [...map.values()].sort((a, b) => b.count - a.count || b.latestDate.valueOf() - a.latestDate.valueOf());
+};
+
+/** 全部标签，按文章数从多到少排序。 */
+export const fetchTags = async (): Promise<Array<TaxonomySummary>> => {
+  const posts = await fetchPosts();
+  const map = new Map<string, TaxonomySummary>();
+
+  for (const post of posts) {
+    for (const tag of post.tags ?? []) {
+      const existing = map.get(tag.slug);
+      if (existing) {
+        existing.count += 1;
+        if (post.publishDate > existing.latestDate) existing.latestDate = post.publishDate;
+      } else {
+        map.set(tag.slug, {
+          slug: tag.slug,
+          title: tag.title,
+          count: 1,
+          latestDate: post.publishDate,
+        });
+      }
+    }
+  }
+
+  return [...map.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title, 'zh-CN'));
+};
+
+export interface ArchiveYear {
+  year: number;
+  posts: Array<Post>;
+}
+
+/** 按年份归档的文章，年份从新到旧，年份内按发布时间从新到旧。 */
+export const fetchArchive = async (): Promise<Array<ArchiveYear>> => {
+  const posts = await fetchPosts();
+  const map = new Map<number, Array<Post>>();
+
+  for (const post of posts) {
+    const year = post.publishDate.getFullYear();
+    const list = map.get(year) ?? [];
+    list.push(post);
+    map.set(year, list);
+  }
+
+  return [...map.entries()].sort((a, b) => b[0] - a[0]).map(([year, list]) => ({ year, posts: list }));
+};
+
 export async function getRelatedPosts(originalPost: Post, maxResults: number = 4): Promise<Post[]> {
   const allPosts = await fetchPosts();
   const originalTagsSet = new Set(originalPost.tags ? originalPost.tags.map((tag) => tag.slug) : []);

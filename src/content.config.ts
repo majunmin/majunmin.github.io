@@ -68,6 +68,31 @@ const postCollection = defineCollection({
   }),
 });
 
+/** 相册：每本相册是 src/data/album/ 下的一个 Markdown 文件，照片放在 src/assets/images/gallery/ 里。 */
+const albumCollection = defineCollection({
+  loader: glob({ pattern: '*.md', base: 'src/data/album' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string().optional(),
+    date: z.coerce.date(),
+    location: z.string().optional(),
+    /** 相册封面（列表卡片使用），例如 '~/assets/images/gallery/mountains/01-canyon.jpg' */
+    cover: z.string(),
+    coverAlt: z.string().optional(),
+    tags: z.array(z.string()).optional(),
+    photos: z
+      .array(
+        z.object({
+          src: z.string(),
+          alt: z.string().optional(),
+          caption: z.string().optional(),
+        })
+      )
+      .min(1),
+  }),
+});
+
 export const collections = {
   post: postCollection,
+  album: albumCollection,
 };

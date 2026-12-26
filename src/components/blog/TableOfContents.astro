@@ -1,0 +1,94 @@
+---
+import { Icon } from 'astro-icon/components';
+import type { MarkdownHeading } from 'astro';
+
+export interface Props {
+  headings: Array<MarkdownHeading>;
+}
+
+const { headings } = Astro.props;
+const items = (headings ?? []).filter((heading) => heading.depth === 2 || heading.depth === 3);
+---
+
+{
+  items.length > 0 && (
+    <nav aria-label="文章目录" class="toc">
+      <p class="mb-3 flex items-center gap-1.5 text-xs font-semibold tracking-[0.18em] text-muted uppercase">
+        <Icon name="tabler:list" class="h-4 w-4 text-primary" />
+        目录
+      </p>
+      <ul class="border-l border-black/10 dark:border-white/10">
+        {items.map((heading) => (
+          <li>
+            <a
+              href={`#${heading.slug}`}
+              data-toc-link={heading.slug}
+              class:list={[
+                'toc-link -ml-px block border-l-2 border-transparent py-1.5 text-sm leading-snug text-muted transition hover:border-primary/50 hover:text-primary',
+                heading.depth === 3 ? 'pl-6' : 'pl-3.5',
+              ]}
+            >
+              {heading.text}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+<script>
+  let cleanupToc: (() => void) | null = null;
+
+  const initToc = () => {
+    cleanupToc?.();
+    cleanupToc = null;
+
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
+    if (links.length === 0) return;
+
+    const entries = links
+      .map((link) => ({ link, heading: document.getElementById(link.dataset.tocLink || '') }))
+      .filter((entry): entry is { link: HTMLAnchorElement; heading: HTMLElement } => Boolean(entry.heading));
+    if (entries.length === 0) return;
+
+    const setActive = (slug: string) => {
+      links.forEach((link) => {
+        const active = link.dataset.tocLink === slug;
+        link.classList.toggle('toc-active', active);
+        if (active) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      });
+    };
+
+    // Highlight the heading closest to (but above) the reading line.
+    const update = () => {
+      const offset = 120;
+      let current = entries[0];
+      for (const entry of entries) {
+        if (entry.heading.getBoundingClientRect().top - offset <= 0) current = entry;
+      }
+      setActive(current.link.dataset.tocLink || '');
+    };
+
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    update();
+
+    cleanupToc = () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  };
+
+  initToc();
+  document.addEventListener('astro:page-load', initToc);
+</script>
+
+<style>
+  .toc-link.toc-active {
+    border-left-color: var(--aw-color-primary);
+    color: var(--aw-color-primary);
+    font-weight: 500;
+  }
+</style>

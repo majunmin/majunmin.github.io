@@ -1,7 +1,7 @@
 {
-  "name": "myblog",
+  "name": "jammy-blog",
   "version": "1.0.0-beta.66",
-  "description": "AstroWind: A free template using Astro 7 and Tailwind CSS v4. Astro starter theme.",
+  "description": "Jammy 的小窝 — 个人博客、相册与履历，基于 Astro 与 AstroWind 搭建。",
   "type": "module",
   "engines": {
     "node": ">=22.22.3"

@@ -1,0 +1,144 @@
+---
+import { Icon } from 'astro-icon/components';
+import ListItem from '~/components/blog/ListItem.astro';
+import CompactListItem from '~/components/blog/CompactListItem.astro';
+import PostCard from '~/components/blog/PostCard.astro';
+import type { Post } from '~/types';
+
+export interface Props {
+  posts: Array<Post>;
+}
+
+const { posts } = Astro.props;
+
+const views = [
+  { id: 'large', label: '大图列表', icon: 'tabler:layout-list' },
+  { id: 'compact', label: '紧凑列表', icon: 'tabler:list' },
+  { id: 'grid', label: '网格', icon: 'tabler:layout-grid' },
+];
+---
+
+{/* Apply the saved view before the list paints, to avoid a flash of the default view. */}
+<script is:inline>
+  (() => {
+    try {
+      const savedBlogView = localStorage.getItem('aw-blog-view');
+      if (savedBlogView === 'large' || savedBlogView === 'compact' || savedBlogView === 'grid') {
+        document.documentElement.dataset.blogView = savedBlogView;
+      }
+    } catch {
+      /* ignore private-mode storage errors */
+    }
+  })();
+</script>
+
+<div class="blog-explorer">
+  <div class="mb-8 flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-muted">共 {posts.length} 篇文章</p>
+    <div
+      class="flex items-center gap-1 rounded-full border border-black/10 bg-page p-1 shadow-sm dark:border-white/10"
+      role="group"
+      aria-label="切换文章视图"
+    >
+      {
+        views.map((view) => (
+          <button
+            type="button"
+            data-blog-view-btn={view.id}
+            class="view-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-muted transition"
+            title={view.label}
+            aria-label={view.label}
+            aria-pressed="false"
+          >
+            <Icon name={view.icon} class="h-4 w-4" />
+            <span class="hidden sm:inline">{view.label}</span>
+          </button>
+        ))
+      }
+    </div>
+  </div>
+
+  {/* 大图列表 */}
+  <div class="view view-large">
+    <ul class="space-y-12 md:space-y-16">
+      {
+        posts.map((post) => (
+          <li>
+            <ListItem post={post} />
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+
+  {/* 小图标紧凑列表 */}
+  <div class="view view-compact">
+    <div class="divide-y divide-black/5 dark:divide-white/10">
+      {posts.map((post) => <CompactListItem post={post} />)}
+    </div>
+  </div>
+
+  {/* 网格 */}
+  <div class="view view-grid">
+    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {posts.map((post) => <PostCard post={post} />)}
+    </div>
+  </div>
+</div>
+
+<script>
+  const BLOG_VIEWS = ['large', 'compact', 'grid'] as const;
+
+  const syncViewButtons = (view: string) => {
+    document.querySelectorAll<HTMLButtonElement>('[data-blog-view-btn]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.blogViewBtn === view));
+    });
+  };
+
+  // Event delegation: the listener is registered once and keeps working across view transitions.
+  document.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-blog-view-btn]');
+    if (!button) return;
+    const view = button.dataset.blogViewBtn;
+    if (!view || !(BLOG_VIEWS as readonly string[]).includes(view)) return;
+    document.documentElement.dataset.blogView = view;
+    try {
+      localStorage.setItem('aw-blog-view', view);
+    } catch {
+      /* ignore private-mode storage errors */
+    }
+    syncViewButtons(view);
+  });
+
+  syncViewButtons(document.documentElement.dataset.blogView || 'large');
+  document.addEventListener('astro:page-load', () => {
+    syncViewButtons(document.documentElement.dataset.blogView || 'large');
+  });
+</script>
+
+<style is:global>
+  .blog-explorer .view {
+    display: none;
+  }
+  html:not([data-blog-view]) .blog-explorer .view-large,
+  html[data-blog-view='large'] .blog-explorer .view-large {
+    display: block;
+  }
+  html[data-blog-view='compact'] .blog-explorer .view-compact {
+    display: block;
+  }
+  html[data-blog-view='grid'] .blog-explorer .view-grid {
+    display: block;
+  }
+
+  .blog-explorer .view-btn:hover {
+    color: var(--aw-color-primary);
+  }
+  html:not([data-blog-view]) .blog-explorer .view-btn[data-blog-view-btn='large'],
+  html[data-blog-view='large'] .blog-explorer .view-btn[data-blog-view-btn='large'],
+  html[data-blog-view='compact'] .blog-explorer .view-btn[data-blog-view-btn='compact'],
+  html[data-blog-view='grid'] .blog-explorer .view-btn[data-blog-view-btn='grid'] {
+    background-color: var(--aw-color-primary);
+    color: var(--aw-color-bg-page);
+  }
+</style>

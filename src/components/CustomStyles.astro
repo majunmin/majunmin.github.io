@@ -1,48 +1,58 @@
 ---
-// Font family is provided by Astro's native Fonts API (see `fonts` in
-// astro.config.ts and <Font /> in Layout.astro), exposed as `--font-inter`.
-// To switch typefaces, change the `fonts` entry and repoint `--aw-font-*` below.
+// 字体由 Astro Fonts API 提供（见 astro.config.ts 的 `fonts` 与 Layout.astro 的 <Font />），
+// 通过 `--font-inter` 变量暴露。中文回退到系统字体，无需额外下载。
+// 想换字体：修改 astro.config.ts 的 `fonts`，再把下面的 `--aw-font-*` 指过去。
 ---
 
 <style is:inline>
   :root {
-    --aw-font-sans: var(--font-inter);
-    --aw-font-serif: var(--font-inter);
-    --aw-font-heading: var(--font-inter);
+    --aw-font-sans:
+      var(--font-inter), 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', ui-sans-serif, system-ui,
+      sans-serif;
+    --aw-font-serif:
+      var(--font-inter), 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', ui-serif, Georgia, serif;
+    --aw-font-heading:
+      var(--font-inter), 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', ui-serif, Georgia, serif;
 
-    --aw-color-primary: rgb(1 97 239);
-    --aw-color-secondary: rgb(1 84 207);
-    --aw-color-accent: rgb(109 40 217);
+    /* 冷调纸张 + 海蓝，个人博客的清爽编辑感 */
+    --aw-color-primary: rgb(37 99 235);
+    --aw-color-secondary: rgb(29 78 137);
+    --aw-color-accent: rgb(8 145 178);
 
-    --aw-color-text-heading: rgb(0 0 0);
-    --aw-color-text-default: rgb(16 16 16);
-    --aw-color-text-muted: rgb(16 16 16 / 66%);
-    --aw-color-bg-page: rgb(255 255 255);
+    --aw-color-text-heading: rgb(15 23 42);
+    --aw-color-text-default: rgb(30 41 59);
+    --aw-color-text-muted: rgb(30 41 59 / 62%);
+    --aw-color-bg-page: rgb(248 250 252);
 
-    --aw-color-bg-page-dark: rgb(8 9 10);
+    --aw-color-bg-page-dark: rgb(10 14 23);
 
     ::selection {
-      background-color: lavender;
+      background-color: rgb(191 219 254);
+      color: rgb(30 58 138);
     }
   }
 
   .dark {
-    --aw-font-sans: var(--font-inter);
-    --aw-font-serif: var(--font-inter);
-    --aw-font-heading: var(--font-inter);
+    --aw-font-sans:
+      var(--font-inter), 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', ui-sans-serif, system-ui,
+      sans-serif;
+    --aw-font-serif:
+      var(--font-inter), 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', ui-serif, Georgia, serif;
+    --aw-font-heading:
+      var(--font-inter), 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', 'STSong', ui-serif, Georgia, serif;
 
-    --aw-color-primary: rgb(1 97 239);
-    --aw-color-secondary: rgb(1 84 207);
-    --aw-color-accent: rgb(109 40 217);
+    --aw-color-primary: rgb(96 165 250);
+    --aw-color-secondary: rgb(147 197 253);
+    --aw-color-accent: rgb(103 232 249);
 
-    --aw-color-text-heading: rgb(247, 248, 248);
-    --aw-color-text-default: rgb(229 236 246);
-    --aw-color-text-muted: rgb(229 236 246 / 66%);
-    --aw-color-bg-page: rgb(8 9 10);
+    --aw-color-text-heading: rgb(241 245 249);
+    --aw-color-text-default: rgb(226 232 240);
+    --aw-color-text-muted: rgb(226 232 240 / 62%);
+    --aw-color-bg-page: rgb(10 14 23);
 
     ::selection {
-      background-color: black;
-      color: snow;
+      background-color: rgb(30 64 175);
+      color: rgb(239 246 255);
     }
   }
 </style>

@@ -1,0 +1,203 @@
+---
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { Icon } from 'astro-icon/components';
+import Image from '~/components/common/Image.astro';
+import { findImage } from '~/utils/images';
+import type { AlbumPhoto } from '~/utils/gallery';
+
+// 瀑布流照片墙 + 原生 <dialog> 灯箱：无需第三方库，支持键盘方向键、Esc、点击遮罩关闭和手机左右滑动。
+
+export interface Props {
+  photos: AlbumPhoto[];
+  albumTitle?: string;
+}
+
+const { photos, albumTitle = '' } = Astro.props;
+
+const items = await Promise.all(
+  photos.map(async (photo, index) => {
+    const resolved = await findImage(photo.src);
+    let fullSrc = typeof resolved === 'string' ? resolved : '';
+    if (resolved && typeof resolved === 'object') {
+      const meta = resolved as ImageMetadata;
+      const optimized = await getImage({
+        src: meta,
+        width: Math.min(meta.width, 1800),
+        format: 'webp',
+        quality: 84,
+      });
+      fullSrc = optimized.src;
+    }
+    return {
+      ...photo,
+      index,
+      image: resolved,
+      fullSrc,
+      alt: photo.alt || photo.caption || `${albumTitle} 照片 ${index + 1}`,
+    };
+  })
+);
+---
+
+<aw-photo-grid class="block">
+  <div class="columns-1 gap-4 sm:columns-2 lg:columns-3">
+    {
+      items.map((photo) => (
+        <figure class="mb-4 break-inside-avoid">
+          <button
+            type="button"
+            class="group relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-gray-100 shadow-sm ring-1 ring-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-slate-800 dark:ring-white/10"
+            data-aw-photo
+            data-full-src={photo.fullSrc}
+            data-caption={photo.caption ?? ''}
+            data-alt={photo.alt}
+            aria-label={`查看大图：${photo.alt}`}
+          >
+            {photo.image && (
+              <Image
+                src={photo.image}
+                alt={photo.alt}
+                class="h-auto w-full transition duration-500 ease-out group-hover:scale-[1.03]"
+                widths={[400, 640, 900]}
+                sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw"
+                format="webp"
+                loading="lazy"
+              />
+            )}
+            <span class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-0 transition duration-300 group-hover:opacity-100" />
+            <span class="pointer-events-none absolute right-3 bottom-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition duration-300 group-hover:opacity-100">
+              <Icon name="tabler:zoom-in" class="h-4 w-4" />
+            </span>
+          </button>
+          {photo.caption && <figcaption class="mt-2 px-1 text-sm text-muted">{photo.caption}</figcaption>}
+        </figure>
+      ))
+    }
+  </div>
+
+  <dialog
+    class="m-auto max-h-[94vh] max-w-[94vw] rounded-2xl bg-transparent p-0 backdrop:bg-black/85 backdrop:backdrop-blur-sm open:flex open:flex-col"
+    aria-label="照片查看器"
+  >
+    <div class="relative flex max-h-[94vh] flex-col items-center">
+      <img data-aw-photo-img class="max-h-[82vh] w-auto max-w-[90vw] rounded-xl object-contain shadow-2xl" alt="" />
+      <div class="mt-3 flex w-full items-center justify-between gap-4 px-1 text-white">
+        <p data-aw-photo-caption class="text-sm text-white/90"></p>
+        <span
+          data-aw-photo-counter
+          class="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs tabular-nums text-white/80"></span>
+      </div>
+    </div>
+    <form method="dialog" class="absolute top-3 right-3 z-10">
+      <button
+        type="submit"
+        class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"
+        aria-label="关闭"
+      >
+        <Icon name="tabler:x" class="h-5 w-5" />
+      </button>
+    </form>
+    <button
+      type="button"
+      class="absolute top-1/2 left-3 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/80"
+      data-aw-photo-prev
+      aria-label="上一张"
+    >
+      <Icon name="tabler:chevron-left" class="h-6 w-6" />
+    </button>
+    <button
+      type="button"
+      class="absolute top-1/2 right-3 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/80"
+      data-aw-photo-next
+      aria-label="下一张"
+    >
+      <Icon name="tabler:chevron-right" class="h-6 w-6" />
+    </button>
+  </dialog>
+</aw-photo-grid>
+
+<script>
+  class AwPhotoGrid extends HTMLElement {
+    connectedCallback() {
+      const dialog = this.querySelector<HTMLDialogElement>('dialog');
+      const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-aw-photo]')];
+      if (!dialog || buttons.length === 0) return;
+
+      const img = dialog.querySelector<HTMLImageElement>('[data-aw-photo-img]')!;
+      const caption = dialog.querySelector<HTMLElement>('[data-aw-photo-caption]')!;
+      const counter = dialog.querySelector<HTMLElement>('[data-aw-photo-counter]')!;
+      let current = 0;
+
+      const preload = (index: number) => {
+        const src = buttons[(index + buttons.length) % buttons.length]?.dataset.fullSrc;
+        if (src) {
+          const loader = new Image();
+          loader.src = src;
+        }
+      };
+
+      const show = (index: number) => {
+        current = (index + buttons.length) % buttons.length;
+        const button = buttons[current];
+        img.src = button.dataset.fullSrc || '';
+        img.alt = button.dataset.alt || '';
+        const text = button.dataset.caption || '';
+        caption.textContent = text;
+        caption.hidden = !text;
+        counter.textContent = `${current + 1} / ${buttons.length}`;
+        preload(current + 1);
+        preload(current - 1);
+      };
+
+      buttons.forEach((button, index) =>
+        button.addEventListener('click', () => {
+          show(index);
+          dialog.showModal();
+        })
+      );
+
+      dialog.querySelector('[data-aw-photo-prev]')?.addEventListener('click', () => show(current - 1));
+      dialog.querySelector('[data-aw-photo-next]')?.addEventListener('click', () => show(current + 1));
+
+      dialog.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowLeft') show(current - 1);
+        if (event.key === 'ArrowRight') show(current + 1);
+      });
+
+      // 点击图片以外的遮罩区域关闭
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+
+      // 手机左右滑动切换
+      let startX = 0;
+      let startY = 0;
+      dialog.addEventListener(
+        'touchstart',
+        (event) => {
+          const touch = event.changedTouches[0];
+          startX = touch.clientX;
+          startY = touch.clientY;
+        },
+        { passive: true }
+      );
+      dialog.addEventListener(
+        'touchend',
+        (event) => {
+          const touch = event.changedTouches[0];
+          const dx = touch.clientX - startX;
+          const dy = touch.clientY - startY;
+          if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+            show(dx > 0 ? current - 1 : current + 1);
+          }
+        },
+        { passive: true }
+      );
+    }
+  }
+
+  if (!customElements.get('aw-photo-grid')) {
+    customElements.define('aw-photo-grid', AwPhotoGrid);
+  }
+</script>

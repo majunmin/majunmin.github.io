@@ -1,0 +1,71 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Icon } from 'astro-icon/components';
+import Image from '~/components/common/Image.astro';
+import { APP_BLOG } from 'astrowind:config';
+import type { Post } from '~/types';
+import { getPermalink } from '~/utils/permalinks';
+import { findImage } from '~/utils/images';
+import { getFormattedDate } from '~/utils/utils';
+
+export interface Props {
+  post: Post;
+}
+
+const { post } = Astro.props;
+const image = (await findImage(post.image)) as ImageMetadata | undefined;
+const link = APP_BLOG?.post?.isEnabled ? getPermalink(post.permalink, 'post') : '';
+---
+
+<article class="group flex gap-4 py-5 first:pt-0 sm:gap-5">
+  <a
+    href={link}
+    class="relative block h-20 w-28 shrink-0 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-black/5 dark:bg-slate-800 dark:ring-white/10 sm:h-24 sm:w-36"
+    tabindex="-1"
+    aria-hidden="true"
+  >
+    {
+      image ? (
+        <Image
+          src={image}
+          alt={post.imageAlt || post.title}
+          class="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-105"
+          widths={[200, 400]}
+          sizes="144px"
+          layout="cover"
+          format="webp"
+        />
+      ) : (
+        <span class="flex h-full w-full items-center justify-center text-primary/40">
+          <Icon name="tabler:photo" class="h-6 w-6" />
+        </span>
+      )
+    }
+  </a>
+
+  <div class="min-w-0 flex-1">
+    <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
+      <time datetime={post.publishDate.toISOString()}>{getFormattedDate(post.publishDate)}</time>
+      {
+        post.category && (
+          <a class="font-medium text-primary hover:underline" href={getPermalink(post.category.slug, 'category')}>
+            {post.category.title}
+          </a>
+        )
+      }
+      {post.readingTime && <span>约 {post.readingTime} 分钟</span>}
+    </div>
+    <h2 class="mt-1 font-heading text-lg leading-snug font-bold text-heading sm:text-xl">
+      {
+        link ? (
+          <a class="transition group-hover:text-primary" href={link}>
+            {post.title}
+          </a>
+        ) : (
+          post.title
+        )
+      }
+    </h2>
+    {post.excerpt && <p class="mt-1 line-clamp-2 text-sm leading-relaxed text-muted">{post.excerpt}</p>}
+  </div>
+</article>

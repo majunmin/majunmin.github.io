@@ -1,0 +1,47 @@
+---
+import Layout from '~/layouts/PageLayout.astro';
+import AlbumCard from '~/components/gallery/AlbumCard.astro';
+import { fetchAlbums, countPhotos } from '~/utils/gallery';
+import { profile } from '~/data/site';
+
+const albums = await fetchAlbums();
+const photoCount = countPhotos(albums);
+
+const metadata = {
+  title: '相册',
+  description: '旅行、城市与日常里拍下的照片，按主题整理成册。',
+};
+---
+
+<Layout metadata={metadata}>
+  <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:py-20">
+    <header
+      class="max-w-2xl intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade"
+    >
+      <p class="mb-3 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Gallery</p>
+      <h1 class="font-heading text-4xl font-bold tracking-tight text-heading sm:text-5xl">相册</h1>
+      <p class="mt-4 text-lg leading-relaxed text-muted">
+        用镜头收集的光线和片段，一共 {albums.length} 本相册、{photoCount} 张照片。点开任意一本，慢慢看。
+      </p>
+    </header>
+
+    {
+      albums.length > 0 ? (
+        <div class="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          {albums.map((album) => (
+            <AlbumCard album={album} />
+          ))}
+        </div>
+      ) : (
+        <p class="mt-10 rounded-2xl border border-dashed border-black/10 p-8 text-muted dark:border-white/15">
+          还没有相册。在 <code>src/data/album/</code> 下新建一个 Markdown 文件，就能发布第一本相册。
+        </p>
+      )
+    }
+
+    <p class="mt-12 text-sm text-muted">
+      照片拍得一般，但都是自己按下的快门。想聊摄影，欢迎
+      <a class="text-primary underline-offset-2 hover:underline" href={`mailto:${profile.email}`}>给我写信</a>。
+    </p>
+  </section>
+</Layout>

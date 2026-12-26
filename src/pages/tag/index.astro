@@ -1,0 +1,83 @@
+---
+import { Icon } from 'astro-icon/components';
+import Layout from '~/layouts/PageLayout.astro';
+import Breadcrumbs from '~/components/common/Breadcrumbs.astro';
+import { fetchTags } from '~/utils/blog';
+import { getPermalink, getBlogPermalink } from '~/utils/permalinks';
+
+const tags = await fetchTags();
+const maxCount = tags[0]?.count ?? 1;
+
+const metadata = {
+  title: '标签',
+  description: `所有文章标签，共 ${tags.length} 个。`,
+};
+
+const breadcrumbs = [
+  { text: '首页', href: getPermalink('/') },
+  { text: '博客', href: getBlogPermalink() },
+  { text: '标签' },
+];
+
+/** 标签越多，字号略大，形成标签云。 */
+const sizeClass = (count: number) => {
+  const ratio = count / maxCount;
+  if (ratio >= 0.99) return 'text-lg px-4 py-2';
+  if (ratio >= 0.66) return 'text-base px-3.5 py-1.5';
+  return 'text-sm px-3 py-1.5';
+};
+---
+
+<Layout metadata={metadata}>
+  <Breadcrumbs bar items={breadcrumbs} />
+
+  <section class="mx-auto max-w-4xl px-4 pt-10 pb-16 sm:px-6 sm:pt-14">
+    <header class="max-w-2xl">
+      <p class="mb-3 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Tags</p>
+      <h1 class="font-heading text-4xl font-bold tracking-tight text-heading sm:text-5xl">标签</h1>
+      <p class="mt-4 text-lg leading-relaxed text-muted">
+        一些随手贴上的关键词，一共 {tags.length} 个标签。字号越大，说明这个标签下的文章越多。
+      </p>
+    </header>
+
+    {
+      tags.length > 0 ? (
+        <div class="mt-10 flex flex-wrap items-center gap-2.5">
+          {tags.map((tag) => (
+            <a
+              href={getPermalink(tag.slug, 'tag')}
+              class:list={[
+                'inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/5 font-medium text-primary transition hover:border-primary hover:bg-primary hover:text-white dark:hover:text-slate-900',
+                sizeClass(tag.count),
+              ]}
+            >
+              <span>#{tag.title}</span>
+              <span class="text-xs opacity-70">{tag.count}</span>
+            </a>
+          ))}
+        </div>
+      ) : (
+        <p class="mt-10 rounded-2xl border border-dashed border-black/10 p-8 text-muted dark:border-white/15">
+          还没有标签，在文章 frontmatter 里加上 <code>tags</code> 就会出现。
+        </p>
+      )
+    }
+
+    <div class="mt-10 flex flex-wrap gap-3 text-sm">
+      <a
+        href={getPermalink('/category')}
+        class="inline-flex items-center gap-1.5 rounded-full border border-black/10 px-4 py-2 font-medium text-default transition hover:border-primary/40 hover:text-primary dark:border-white/15"
+      >
+        <Icon name="tabler:folder" class="h-4 w-4" />
+        按分类浏览
+      </a>
+      <a
+        href={getPermalink('/archive')}
+        class="inline-flex items-center gap-1.5 rounded-full border border-black/10 px-4 py-2 font-medium text-default transition hover:border-primary/40 hover:text-primary dark:border-white/15"
+      >
+        <Icon name="tabler:archive" class="h-4 w-4" />
+        按时间归档
+      </a>
+    </div>
+  </section>
+</Layout>

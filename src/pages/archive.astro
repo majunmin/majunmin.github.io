@@ -1,0 +1,88 @@
+---
+import Layout from '~/layouts/PageLayout.astro';
+import Breadcrumbs from '~/components/common/Breadcrumbs.astro';
+import { fetchArchive } from '~/utils/blog';
+import { getPermalink, getBlogPermalink } from '~/utils/permalinks';
+
+const archive = await fetchArchive();
+const totalPosts = archive.reduce((total, group) => total + group.posts.length, 0);
+const firstYear = archive.at(-1)?.year;
+const lastYear = archive[0]?.year;
+const rangeText =
+  firstYear && lastYear ? (firstYear === lastYear ? `${firstYear} 年` : `${firstYear} — ${lastYear}`) : '';
+
+const metadata = {
+  title: '归档',
+  description: `按时间浏览全部 ${totalPosts} 篇文章${rangeText ? `（${rangeText}）` : ''}。`,
+};
+
+const breadcrumbs = [
+  { text: '首页', href: getPermalink('/') },
+  { text: '博客', href: getBlogPermalink() },
+  { text: '归档' },
+];
+
+const formatMonthDay = (date: Date) =>
+  `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+---
+
+<Layout metadata={metadata}>
+  <Breadcrumbs bar items={breadcrumbs} />
+
+  <section class="mx-auto max-w-4xl px-4 pt-10 pb-16 sm:px-6 sm:pt-14">
+    <header class="max-w-2xl">
+      <p class="mb-3 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Archive</p>
+      <h1 class="font-heading text-4xl font-bold tracking-tight text-heading sm:text-5xl">归档</h1>
+      <p class="mt-4 text-lg leading-relaxed text-muted">
+        按时间整理的全部文章，共 {totalPosts} 篇{rangeText ? `，跨越 ${rangeText}` : ''}。
+      </p>
+    </header>
+
+    {
+      archive.length > 0 ? (
+        <div class="mt-10 space-y-12">
+          {archive.map(({ year, posts }) => (
+            <section id={String(year)} class="scroll-mt-24">
+              <div class="flex items-baseline gap-3 border-b border-black/10 pb-3 dark:border-white/10">
+                <h2 class="font-heading text-3xl font-bold tracking-tight text-primary">{year}</h2>
+                <span class="text-sm text-muted">{posts.length} 篇</span>
+              </div>
+              <ol class="mt-2">
+                {posts.map((post) => (
+                  <li>
+                    <a
+                      href={getPermalink(post.permalink, 'post')}
+                      class="group flex flex-col gap-1 rounded-xl px-3 py-3.5 transition hover:bg-primary/5 sm:flex-row sm:items-baseline sm:gap-4"
+                    >
+                      <time
+                        datetime={post.publishDate.toISOString()}
+                        class="shrink-0 text-sm text-muted tabular-nums sm:w-14"
+                      >
+                        {formatMonthDay(post.publishDate)}
+                      </time>
+                      <span class="flex-1 font-medium text-heading transition group-hover:text-primary">
+                        {post.title}
+                      </span>
+                      <span class="flex shrink-0 items-center gap-2 text-xs text-muted">
+                        {post.category && (
+                          <span class="rounded-full bg-primary/10 px-2.5 py-0.5 font-medium text-primary">
+                            {post.category.title}
+                          </span>
+                        )}
+                        {post.readingTime && <span>约 {post.readingTime} 分钟</span>}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <p class="mt-10 rounded-2xl border border-dashed border-black/10 p-8 text-muted dark:border-white/15">
+          还没有文章，去写第一篇吧。
+        </p>
+      )
+    }
+  </section>
+</Layout>

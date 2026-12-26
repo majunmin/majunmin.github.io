@@ -1,0 +1,122 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { render } from 'astro:content';
+import { Icon } from 'astro-icon/components';
+import Layout from '~/layouts/PageLayout.astro';
+import Breadcrumbs from '~/components/common/Breadcrumbs.astro';
+import PhotoGrid from '~/components/gallery/PhotoGrid.astro';
+import AlbumCard from '~/components/gallery/AlbumCard.astro';
+import { fetchAlbums, type Album } from '~/utils/gallery';
+import { getPermalink } from '~/utils/permalinks';
+import { getFormattedDate } from '~/utils/utils';
+
+export const prerender = true;
+
+export const getStaticPaths = (async () => {
+  const albums = await fetchAlbums();
+  return albums.map((album) => ({ params: { album: album.id }, props: { album } }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  album: Album;
+}
+
+const { album } = Astro.props;
+const { title, description, date, location, photos, cover, tags } = album.data;
+const { Content } = await render(album);
+const hasBody = Boolean(album.body?.trim());
+const otherAlbums = (await fetchAlbums()).filter((item) => item.id !== album.id).slice(0, 3);
+
+const metadata = {
+  title,
+  description: description || `${title} 相册`,
+  openGraph: {
+    type: 'article',
+    images: [{ url: cover }],
+  },
+};
+
+const breadcrumbs = [
+  { text: '首页', href: getPermalink('/') },
+  { text: '相册', href: getPermalink('/gallery') },
+  { text: title },
+];
+---
+
+<Layout metadata={metadata}>
+  <Breadcrumbs bar items={breadcrumbs} />
+
+  <section class="mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-14">
+    <header class="max-w-3xl">
+      <p class="mb-3 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Album</p>
+      <h1 class="font-heading text-4xl font-bold tracking-tight text-heading sm:text-5xl">{title}</h1>
+      <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
+        <span class="inline-flex items-center gap-1.5">
+          <Icon name="tabler:calendar" class="h-4 w-4" />
+          <time datetime={date.toISOString()}>{getFormattedDate(date)}</time>
+        </span>
+        {
+          location && (
+            <span class="inline-flex items-center gap-1.5">
+              <Icon name="tabler:map-pin" class="h-4 w-4" />
+              {location}
+            </span>
+          )
+        }
+        <span class="inline-flex items-center gap-1.5">
+          <Icon name="tabler:photo" class="h-4 w-4" />
+          {photos.length} 张照片
+        </span>
+      </div>
+      {description && <p class="mt-5 text-lg leading-relaxed text-muted">{description}</p>}
+      {
+        hasBody && (
+          <div class="prose prose-sm dark:prose-invert mt-4 max-w-2xl text-muted">
+            <Content />
+          </div>
+        )
+      }
+      {
+        tags && tags.length > 0 && (
+          <ul class="mt-5 flex flex-wrap gap-2">
+            {tags.map((tag) => (
+              <li class="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary dark:bg-primary/15">
+                #{tag}
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </header>
+
+    <div class="mt-10">
+      <PhotoGrid photos={photos} albumTitle={title} />
+    </div>
+
+    <div
+      class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-black/10 pt-8 dark:border-white/10"
+    >
+      <a
+        href={getPermalink('/gallery')}
+        class="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-primary"
+      >
+        <Icon name="tabler:arrow-left" class="h-4 w-4" />
+        返回全部相册
+      </a>
+      <p class="text-sm text-muted">点击照片可以放大查看，方向键切换上一张 / 下一张。</p>
+    </div>
+  </section>
+
+  {
+    otherAlbums.length > 0 && (
+      <section class="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+        <h2 class="font-heading text-2xl font-bold tracking-tight text-heading">更多相册</h2>
+        <div class="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          {otherAlbums.map((item) => (
+            <AlbumCard album={item} />
+          ))}
+        </div>
+      </section>
+    )
+  }
+</Layout>

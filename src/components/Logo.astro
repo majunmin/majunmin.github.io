@@ -1,9 +1,11 @@
 ---
+import { Icon } from 'astro-icon/components';
 import { SITE } from 'astrowind:config';
 ---
 
-<span
-  class="self-center ml-2 rtl:ml-0 rtl:mr-2 text-2xl md:text-xl font-bold text-gray-900 whitespace-nowrap dark:text-white"
->
-  🚀 {SITE?.name}
+<span class="inline-flex items-center gap-2 self-center">
+  <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white shadow-sm">
+    <Icon name="tabler:aperture" class="h-5 w-5" />
+  </span>
+  <span class="text-xl font-bold tracking-tight text-heading whitespace-nowrap">{SITE?.name}</span>
 </span>

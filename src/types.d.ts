@@ -1,5 +1,5 @@
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
-import type { ImageMetadata } from 'astro';
+import type { ImageMetadata, MarkdownHeading } from 'astro';
 import type { HTMLAttributes } from 'astro/types';
 
 export interface Post {
@@ -33,6 +33,9 @@ export interface Post {
 
   /** Estimated reading time in minutes. */
   readingTime?: number;
+
+  /** Headings extracted from the post body, used for the table of contents. */
+  headings?: MarkdownHeading[];
 }
 
 export interface Taxonomy {
