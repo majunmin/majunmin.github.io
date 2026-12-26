@@ -4,7 +4,7 @@ import type { ImageMetadata } from 'astro';
 import { Icon } from 'astro-icon/components';
 import Image from '~/components/common/Image.astro';
 import { findImage } from '~/utils/images';
-import type { AlbumPhoto } from '~/utils/gallery';
+import { formatGps, getGpsMapUrl, resolvePhotoMeta, type AlbumPhoto } from '~/utils/gallery';
 
 // 瀑布流照片墙 + 原生 <dialog> 灯箱：无需第三方库，支持键盘方向键、Esc、点击遮罩关闭和手机左右滑动。
 
@@ -29,12 +29,22 @@ const items = await Promise.all(
       });
       fullSrc = optimized.src;
     }
+    // 图片自带的 EXIF（光圈 / 快门 / ISO / GPS）与相册 Markdown 里手动填写的内容合并
+    const photoMeta = await resolvePhotoMeta(photo);
+    const gpsText = formatGps(photoMeta.gps);
+    const mapUrl = getGpsMapUrl(photoMeta.gps);
+    const hasExif = Boolean(photoMeta.aperture || photoMeta.shutter || photoMeta.iso || photoMeta.focalLength);
     return {
       ...photo,
       index,
       image: resolved,
       fullSrc,
       alt: photo.alt || photo.caption || `${albumTitle} 照片 ${index + 1}`,
+      meta: photoMeta,
+      gpsText,
+      mapUrl,
+      locationText: photoMeta.place || gpsText,
+      hasExif,
     };
   })
 );
@@ -52,6 +62,16 @@ const items = await Promise.all(
             data-full-src={photo.fullSrc}
             data-caption={photo.caption ?? ''}
             data-alt={photo.alt}
+            data-meta={JSON.stringify({
+              camera: photo.meta.camera,
+              aperture: photo.meta.aperture,
+              shutter: photo.meta.shutter,
+              iso: photo.meta.iso,
+              focalLength: photo.meta.focalLength,
+              place: photo.meta.place,
+              gpsText: photo.gpsText,
+              mapUrl: photo.mapUrl,
+            })}
             aria-label={`查看大图：${photo.alt}`}
           >
             {photo.image && (
@@ -70,7 +90,25 @@ const items = await Promise.all(
               <Icon name="tabler:zoom-in" class="h-4 w-4" />
             </span>
           </button>
-          {photo.caption && <figcaption class="mt-2 px-1 text-sm text-muted">{photo.caption}</figcaption>}
+          {(photo.caption || photo.hasExif || photo.locationText) && (
+            <figcaption class="mt-2 space-y-1 px-1">
+              {photo.caption && <p class="text-sm text-muted">{photo.caption}</p>}
+              {(photo.hasExif || photo.locationText) && (
+                <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                  {photo.meta.aperture && <span>光圈 {photo.meta.aperture}</span>}
+                  {photo.meta.shutter && <span>快门 {photo.meta.shutter}</span>}
+                  {photo.meta.iso && <span>ISO {photo.meta.iso}</span>}
+                  {photo.meta.focalLength && <span>{photo.meta.focalLength}</span>}
+                  {photo.locationText && (
+                    <span class="inline-flex items-center gap-1">
+                      <Icon name="tabler:map-pin" class="h-3.5 w-3.5" />
+                      {photo.locationText}
+                    </span>
+                  )}
+                </p>
+              )}
+            </figcaption>
+          )}
         </figure>
       ))
     }
@@ -82,11 +120,14 @@ const items = await Promise.all(
   >
     <div class="relative flex max-h-[94vh] flex-col items-center">
       <img data-aw-photo-img class="max-h-[82vh] w-auto max-w-[90vw] rounded-xl object-contain shadow-2xl" alt="" />
-      <div class="mt-3 flex w-full items-center justify-between gap-4 px-1 text-white">
-        <p data-aw-photo-caption class="text-sm text-white/90"></p>
-        <span
-          data-aw-photo-counter
-          class="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs tabular-nums text-white/80"></span>
+      <div class="mt-3 w-full px-1 text-white">
+        <div class="flex items-start justify-between gap-4">
+          <p data-aw-photo-caption class="text-sm text-white/90"></p>
+          <span
+            data-aw-photo-counter
+            class="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs tabular-nums text-white/80"></span>
+        </div>
+        <div data-aw-photo-meta class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-white/75"></div>
       </div>
     </div>
     <form method="dialog" class="absolute top-3 right-3 z-10">
@@ -127,7 +168,55 @@ const items = await Promise.all(
       const img = dialog.querySelector<HTMLImageElement>('[data-aw-photo-img]')!;
       const caption = dialog.querySelector<HTMLElement>('[data-aw-photo-caption]')!;
       const counter = dialog.querySelector<HTMLElement>('[data-aw-photo-counter]')!;
+      const metaBox = dialog.querySelector<HTMLElement>('[data-aw-photo-meta]')!;
       let current = 0;
+
+      const renderMeta = (raw?: string) => {
+        metaBox.replaceChildren();
+        if (!raw) return;
+
+        let info: {
+          camera?: string;
+          aperture?: string;
+          shutter?: string;
+          iso?: string;
+          focalLength?: string;
+          place?: string;
+          gpsText?: string;
+          mapUrl?: string;
+        };
+        try {
+          info = JSON.parse(raw);
+        } catch {
+          return;
+        }
+
+        const add = (text: string, href?: string) => {
+          if (href) {
+            const link = document.createElement('a');
+            link.href = href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.className =
+              'inline-flex items-center gap-1 whitespace-nowrap underline decoration-white/30 underline-offset-2 transition hover:text-white';
+            link.textContent = text;
+            metaBox.append(link);
+            return;
+          }
+          const span = document.createElement('span');
+          span.className = 'inline-flex items-center gap-1 whitespace-nowrap';
+          span.textContent = text;
+          metaBox.append(span);
+        };
+
+        if (info.camera) add(info.camera);
+        if (info.aperture) add(`光圈 ${info.aperture}`);
+        if (info.shutter) add(`快门 ${info.shutter}`);
+        if (info.iso) add(`ISO ${info.iso}`);
+        if (info.focalLength) add(info.focalLength);
+        if (info.place) add(info.place, info.mapUrl);
+        if (info.gpsText) add(info.gpsText, info.mapUrl);
+      };
 
       const preload = (index: number) => {
         const src = buttons[(index + buttons.length) % buttons.length]?.dataset.fullSrc;
@@ -146,6 +235,7 @@ const items = await Promise.all(
         caption.textContent = text;
         caption.hidden = !text;
         counter.textContent = `${current + 1} / ${buttons.length}`;
+        renderMeta(button.dataset.meta);
         preload(current + 1);
         preload(current - 1);
       };

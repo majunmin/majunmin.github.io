@@ -86,6 +86,25 @@ const albumCollection = defineCollection({
           src: z.string(),
           alt: z.string().optional(),
           caption: z.string().optional(),
+          /** 拍摄地点名称，例如 "杭州 · 西湖" */
+          place: z.string().optional(),
+          /** 手动填写 GPS 坐标（图片没有 GPS EXIF 时使用） */
+          gps: z
+            .object({
+              lat: z.number(),
+              lng: z.number(),
+            })
+            .optional(),
+          /** 手动填写或覆盖拍摄参数（图片自带 EXIF 时会自动读取） */
+          exif: z
+            .object({
+              camera: z.string().optional(),
+              aperture: z.string().optional(),
+              shutter: z.string().optional(),
+              iso: z.union([z.string(), z.number()]).optional(),
+              focalLength: z.string().optional(),
+            })
+            .optional(),
         })
       )
       .min(1),
