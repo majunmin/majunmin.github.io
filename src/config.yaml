@@ -1,6 +1,6 @@
 site:
   name: Jammy 的小窝
-  site: 'https://example.com' # 部署后改成你的真实域名，例如 https://blog.yourname.com
+  site: 'https://majunmin.github.io'
   base: '/'
   trailingSlash: false
 
