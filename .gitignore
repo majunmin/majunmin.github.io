@@ -30,3 +30,6 @@ pnpm-workspace.yaml
 # IDE and local assistant notes
 .idea/
 .workbuddy-ai/
+
+# Original camera files (HEIC etc.), kept locally only
+.originals/
