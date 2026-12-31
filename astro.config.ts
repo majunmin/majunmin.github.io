@@ -10,7 +10,6 @@ import tailwindcss from '@tailwindcss/vite';
 import mdx from '@astrojs/mdx';
 import partytown from '@astrojs/partytown';
 import icon from 'astro-icon';
-import compress from 'astro-compress';
 import type { AstroIntegration } from 'astro';
 
 import astrowind from './vendor/integration';
@@ -80,23 +79,8 @@ export default defineConfig({
       })
     ),
 
-    compress({
-      // csso off on purpose: its parser doesn't understand the media range
-      // syntax Tailwind v4 emits for breakpoints (`@media (width>=48rem)`) and
-      // silently drops every one of those blocks — the site then renders as if
-      // all `md:`/`lg:` classes were missing. lightningcss parses it correctly.
-      CSS: { csso: false, lightningcss: { minify: true } },
-      HTML: {
-        'html-minifier-terser': {
-          removeAttributeQuotes: false,
-        },
-      },
-      Image: false,
-      JavaScript: true,
-      SVG: false,
-      Logger: 1,
-    }),
-
+    // 不做 HTML 压缩：html-minifier-terser 全系存在未修复的 XSS advisory（GHSA-rhj3-8v7v-9x9v 等）。
+    // CSS/JS 仍由 Vite 内置压缩（esbuild/lightningcss，能正确解析 Tailwind v4 的 media range 语法）。
     astrowind({
       config: './src/config.yaml',
     }),

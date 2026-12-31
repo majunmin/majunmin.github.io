@@ -60,4 +60,4 @@ Render it with `<script type="application/ld+json" set:html={JSON.stringify(arti
 
 - Always use `set:html` with `JSON.stringify`; never interpolate user content directly.
 - Validate with https://validator.schema.org/ or Google's Rich Results Test.
-- `astro-compress` minifies HTML but leaves `application/ld+json` scripts intact.
+- HTML is not minified at build time (astro-compress was removed over unpatched html-minifier-terser advisories); `application/ld+json` scripts ship verbatim.

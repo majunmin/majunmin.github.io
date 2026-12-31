@@ -51,7 +51,6 @@
     "@types/mdx": "^2.0.14",
     "@typescript-eslint/eslint-plugin": "^8.66.0",
     "@typescript-eslint/parser": "^8.66.0",
-    "astro-compress": "^2.4.3",
     "astro-eslint-parser": "^3.0.0",
     "eslint": "^10.8.1",
     "eslint-plugin-astro": "^3.1.0",
@@ -69,10 +68,9 @@
   },
   "overrides": {
     "yaml": ">=2.8.3",
-    "astro-compress": {
-      "sharp": "^0.35.3",
-      "svgo": "^4.1.0"
-    },
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2",
+    "postcss-selector-parser": "^6.1.6",
     "postcss": {
       "nanoid": "^3.3.18"
     },
