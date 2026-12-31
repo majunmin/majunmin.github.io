@@ -1,0 +1,607 @@
+---
+import { getPermalink } from '~/utils/permalinks';
+import type { AlbumFootprints } from '~/utils/footprints';
+
+// 足迹地图：overview 模式展示所有相册的足迹点，route 模式按拍摄顺序串出一本相册的路线。
+// Leaflet 在组件进入视口附近时才初始化；底图跟随站点明暗主题切换。
+
+export interface Props {
+  footprints: AlbumFootprints[];
+  mode?: 'overview' | 'route';
+  class?: string;
+}
+
+const { footprints, mode = 'overview', class: className = 'h-[360px] sm:h-[440px]' } = Astro.props;
+
+const stops = footprints.flatMap((album) =>
+  album.stops.map((stop) => ({
+    place: stop.place,
+    lat: stop.gps.lat,
+    lng: stop.gps.lng,
+    albumId: album.albumId,
+    albumTitle: album.albumTitle,
+    albumHref: getPermalink(`/gallery/${album.albumId}`),
+    dateText: album.dateText,
+    photos: stop.photos,
+  }))
+);
+
+const payload = JSON.stringify(stops).replace(/</g, '\\u003c');
+---
+
+<aw-footprint-map class="block" data-mode={mode}>
+  <div
+    class:list={[
+      'relative overflow-hidden rounded-2xl bg-slate-100 shadow-sm ring-1 ring-black/5 dark:bg-slate-900 dark:ring-white/10',
+      className,
+    ]}
+  >
+    <div data-map class="h-full w-full" aria-label="足迹地图" role="application"></div>
+    <div
+      data-map-loading
+      class="absolute inset-0 z-[500] flex flex-col items-center justify-center gap-3 bg-slate-100/90 text-sm text-muted backdrop-blur-sm dark:bg-slate-900/90"
+    >
+      <span class="aw-map-spinner" aria-hidden="true"></span>
+      足迹地图加载中…
+    </div>
+    <noscript>
+      <div
+        class="absolute inset-0 z-[501] flex items-center justify-center bg-slate-100 p-6 text-center text-sm text-muted dark:bg-slate-900"
+      >
+        启用 JavaScript 后可以查看交互足迹地图，足迹点列表见下方。
+      </div>
+    </noscript>
+  </div>
+  <script is:inline type="application/json" data-footprint-stops set:html={payload} />
+</aw-footprint-map>
+
+<style is:global>
+  /* ---- Leaflet 容器与控件，颜色全部取自站点主题变量 ---- */
+  .leaflet-container {
+    font-family: var(--aw-font-sans);
+    background: rgb(226 232 240);
+  }
+  .dark .leaflet-container {
+    background: rgb(15 23 42);
+  }
+  .leaflet-control-zoom {
+    border: none !important;
+    box-shadow: 0 4px 16px rgb(15 23 42 / 18%) !important;
+    border-radius: 12px !important;
+    overflow: hidden;
+  }
+  .leaflet-control-zoom a {
+    width: 34px !important;
+    height: 34px !important;
+    line-height: 34px !important;
+    background: var(--aw-color-bg-page) !important;
+    color: var(--aw-color-text-default) !important;
+    border-bottom: 1px solid rgb(100 116 139 / 18%) !important;
+    transition: color 0.15s;
+  }
+  .leaflet-control-zoom a:hover {
+    color: var(--aw-color-primary) !important;
+  }
+  .leaflet-control-attribution {
+    background: rgb(248 250 252 / 78%) !important;
+    color: rgb(71 85 105);
+    font-size: 10px;
+    backdrop-filter: blur(4px);
+  }
+  .dark .leaflet-control-attribution {
+    background: rgb(10 14 23 / 72%) !important;
+    color: rgb(148 163 184);
+  }
+  .leaflet-control-attribution a {
+    color: var(--aw-color-primary) !important;
+  }
+
+  /* ---- 足迹标记 ---- */
+  .aw-map-icon {
+    background: none;
+    border: none;
+  }
+  .aw-map-pin {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--aw-color-primary);
+    border: 2.5px solid #fff;
+    box-shadow: 0 3px 10px rgb(15 23 42 / 35%);
+    transition: transform 0.2s ease;
+  }
+  .aw-map-pin::after {
+    content: '';
+    position: absolute;
+    bottom: -7px;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top: 8px solid #fff;
+    filter: drop-shadow(0 2px 2px rgb(15 23 42 / 25%));
+  }
+  .aw-map-pin b {
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .leaflet-marker-icon:hover .aw-map-pin {
+    transform: scale(1.12);
+  }
+  .aw-map-dot {
+    position: relative;
+    display: block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--aw-color-accent);
+    border: 3px solid #fff;
+    box-shadow: 0 2px 8px rgb(15 23 42 / 35%);
+    transition: transform 0.2s ease;
+  }
+  .aw-map-dot::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+    border: 2px solid var(--aw-color-accent);
+    opacity: 0.35;
+  }
+  .leaflet-marker-icon:hover .aw-map-dot {
+    transform: scale(1.18);
+  }
+  .aw-map-dot i {
+    position: absolute;
+    top: -9px;
+    right: -11px;
+    display: grid;
+    place-items: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--aw-color-primary);
+    color: #fff;
+    font-size: 10px;
+    font-style: normal;
+    font-weight: 700;
+    border: 1.5px solid #fff;
+  }
+
+  /* ---- 路线虚线 ---- */
+  .aw-route {
+    stroke: var(--aw-color-primary);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .aw-route {
+      animation: aw-route-dash 14s linear infinite;
+    }
+    @keyframes aw-route-dash {
+      to {
+        stroke-dashoffset: -200;
+      }
+    }
+  }
+
+  /* ---- 弹窗 ---- */
+  .aw-map-popup .leaflet-popup-content-wrapper {
+    border-radius: 16px;
+    background: var(--aw-color-bg-page);
+    color: var(--aw-color-text-default);
+    box-shadow: 0 12px 40px rgb(15 23 42 / 28%);
+    border: 1px solid rgb(100 116 139 / 16%);
+  }
+  .aw-map-popup .leaflet-popup-tip {
+    background: var(--aw-color-bg-page);
+    border: 1px solid rgb(100 116 139 / 16%);
+    box-shadow: none;
+  }
+  .aw-map-popup .leaflet-popup-content {
+    margin: 14px 16px;
+    line-height: 1.45;
+  }
+  .aw-map-popup .leaflet-popup-close-button {
+    color: var(--aw-color-text-muted) !important;
+    font-size: 18px;
+    padding: 6px 8px 0 0;
+  }
+  .aw-popup-place {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--aw-color-text-heading);
+    padding-right: 14px;
+  }
+  .aw-popup-sub {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--aw-color-text-muted);
+  }
+  .aw-popup-thumbs {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+    align-items: center;
+  }
+  .aw-popup-thumb-link {
+    display: block;
+    overflow: hidden;
+    border-radius: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: 0 0 0 1px rgb(100 116 139 / 20%);
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+  .aw-popup-thumb-link:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 0 2px var(--aw-color-primary);
+  }
+  .aw-popup-thumb {
+    display: block;
+    width: 64px;
+    height: 48px;
+    object-fit: cover;
+  }
+  .aw-popup-more {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--aw-color-text-muted);
+  }
+  .aw-popup-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--aw-color-primary);
+  }
+  .aw-popup-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .aw-popup-hint {
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--aw-color-text-muted);
+  }
+
+  /* ---- 加载指示与降级提示 ---- */
+  .aw-map-spinner {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 3px solid rgb(100 116 139 / 25%);
+    border-top-color: var(--aw-color-primary);
+    animation: aw-map-spin 0.8s linear infinite;
+  }
+  @keyframes aw-map-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .aw-map-tilewarn {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 500;
+    border-radius: 999px;
+    background: rgb(245 158 11 / 92%);
+    color: rgb(69 26 3);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    pointer-events: none;
+  }
+
+  /* ---- 站点风格的横向滚动条（足迹时间线等） ---- */
+  .aw-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(37 99 235 / 35%) transparent;
+  }
+  .aw-scrollbar::-webkit-scrollbar {
+    height: 8px;
+    width: 8px;
+  }
+  .aw-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .aw-scrollbar::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgb(37 99 235 / 30%);
+  }
+  .aw-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgb(37 99 235 / 55%);
+  }
+  .dark .aw-scrollbar {
+    scrollbar-color: rgb(96 165 250 / 40%) transparent;
+  }
+  .dark .aw-scrollbar::-webkit-scrollbar-thumb {
+    background: rgb(96 165 250 / 35%);
+  }
+  .dark .aw-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgb(96 165 250 / 60%);
+  }
+</style>
+
+<script>
+  import L from 'leaflet';
+  import 'leaflet/dist/leaflet.css';
+
+  interface MapPhoto {
+    index: number;
+    thumb: string;
+    caption?: string;
+    alt?: string;
+    href: string;
+  }
+  interface MapStop {
+    place: string;
+    lat: number;
+    lng: number;
+    albumId: string;
+    albumTitle: string;
+    albumHref: string;
+    dateText: string;
+    photos: MapPhoto[];
+  }
+
+  const LIGHT_TILES = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
+  const DARK_TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png';
+  const ATTRIBUTION =
+    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
+
+  class AwFootprintMap extends HTMLElement {
+    private map?: L.Map;
+    private tiles?: L.TileLayer;
+    private markers: { stop: MapStop; marker: L.Marker }[] = [];
+    private io?: IntersectionObserver;
+    private mo?: MutationObserver;
+    private pendingFocus?: { index: number; albumId?: string };
+
+    private onFocus = (event: Event) => {
+      const detail = (event as CustomEvent<{ index: number; albumId?: string }>).detail;
+      if (typeof detail?.index !== 'number') return;
+      this.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!this.map) {
+        this.pendingFocus = detail;
+        return;
+      }
+      this.focusPhoto(detail.index, detail.albumId);
+    };
+
+    connectedCallback() {
+      if (this.map || this.io) return;
+      this.io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            this.io?.disconnect();
+            this.io = undefined;
+            this.init();
+          }
+        },
+        { rootMargin: '240px' }
+      );
+      this.io.observe(this);
+      document.addEventListener('aw-footprint-focus', this.onFocus);
+    }
+
+    disconnectedCallback() {
+      this.io?.disconnect();
+      this.mo?.disconnect();
+      document.removeEventListener('aw-footprint-focus', this.onFocus);
+      this.map?.remove();
+      this.map = undefined;
+      this.markers = [];
+    }
+
+    private focusPhoto(index: number, albumId?: string) {
+      // 照片下标是相册内局部编号，总览模式必须连同相册 ID 一起匹配
+      const entry = this.markers.find(
+        ({ stop }) => (!albumId || stop.albumId === albumId) && stop.photos.some((photo) => photo.index === index)
+      );
+      if (!entry || !this.map) return;
+      const minZoom = this.dataset.mode === 'route' ? 14 : 10;
+      this.map.flyTo(entry.marker.getLatLng(), Math.max(this.map.getZoom(), minZoom), { duration: 0.8 });
+      // moveend 在后台标签页可能迟迟不触发，超时兜底保证弹窗一定打开；
+      // 先触发的一方要移除另一方，避免残留监听把后续定位的弹窗覆盖掉
+      let opened = false;
+      const open = () => {
+        if (opened) return;
+        opened = true;
+        this.map?.off('moveend', open);
+        entry.marker.openPopup();
+      };
+      this.map.once('moveend', open);
+      setTimeout(open, 1000);
+    }
+
+    private buildPopup(stop: MapStop, order: number): HTMLElement {
+      const mode = this.dataset.mode;
+      const root = document.createElement('div');
+
+      const place = document.createElement('p');
+      place.className = 'aw-popup-place';
+      place.textContent = stop.place;
+      root.append(place);
+
+      const sub = document.createElement('p');
+      sub.className = 'aw-popup-sub';
+      sub.textContent =
+        mode === 'route'
+          ? `第 ${order + 1} 站 · ${stop.photos.length} 张照片`
+          : `${stop.albumTitle} · ${stop.dateText}`;
+      root.append(sub);
+
+      const thumbs = document.createElement('div');
+      thumbs.className = 'aw-popup-thumbs';
+      for (const photo of stop.photos.slice(0, 3)) {
+        const img = document.createElement('img');
+        img.className = 'aw-popup-thumb';
+        img.src = photo.thumb;
+        img.alt = photo.alt || photo.caption || stop.place;
+        img.loading = 'lazy';
+
+        let wrap: HTMLElement;
+        if (mode === 'route') {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.title = '查看大图';
+          button.addEventListener('click', () => {
+            document.querySelector<HTMLButtonElement>(`#photo-${photo.index} [data-aw-photo]`)?.click();
+          });
+          wrap = button;
+        } else {
+          const link = document.createElement('a');
+          link.href = photo.href;
+          link.title = photo.caption || stop.place;
+          wrap = link;
+        }
+        wrap.className = 'aw-popup-thumb-link';
+        wrap.append(img);
+        thumbs.append(wrap);
+      }
+      if (stop.photos.length > 3) {
+        const more = document.createElement('span');
+        more.className = 'aw-popup-more';
+        more.textContent = `+${stop.photos.length - 3}`;
+        thumbs.append(more);
+      }
+      root.append(thumbs);
+
+      if (mode === 'route') {
+        const hint = document.createElement('p');
+        hint.className = 'aw-popup-hint';
+        hint.textContent = '点击缩略图可放大查看';
+        root.append(hint);
+      } else {
+        const link = document.createElement('a');
+        link.className = 'aw-popup-link';
+        link.href = stop.albumHref;
+        link.textContent = `打开《${stop.albumTitle}》→`;
+        root.append(link);
+      }
+      return root;
+    }
+
+    private init() {
+      const host = this.querySelector<HTMLElement>('[data-map]');
+      const loading = this.querySelector<HTMLElement>('[data-map-loading]');
+      let stops: MapStop[];
+      try {
+        stops = JSON.parse(this.querySelector('[data-footprint-stops]')?.textContent || '[]');
+      } catch {
+        stops = [];
+      }
+      if (!host || stops.length === 0) {
+        loading?.remove();
+        return;
+      }
+
+      const mode = this.dataset.mode;
+      const dark = document.documentElement.classList.contains('dark');
+      const map = L.map(host, { zoomControl: false, scrollWheelZoom: false });
+      this.map = map;
+      map.attributionControl.setPrefix('');
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+      this.tiles = L.tileLayer(dark ? DARK_TILES : LIGHT_TILES, {
+        subdomains: 'abcd',
+        maxZoom: 19,
+        attribution: ATTRIBUTION,
+      }).addTo(map);
+
+      // 底图加载失败时给出提示，足迹点与弹窗仍然可用
+      this.tiles.once('tileerror', () => {
+        const warn = document.createElement('span');
+        warn.className = 'aw-map-tilewarn';
+        warn.textContent = '底图加载较慢或失败，足迹点仍可点击';
+        host.parentElement?.append(warn);
+      });
+
+      // 点击地图后才启用滚轮缩放，避免页面滚动被地图劫持
+      map.on('focus', () => map.scrollWheelZoom.enable());
+      map.on('blur', () => map.scrollWheelZoom.disable());
+      host.addEventListener('click', () => map.scrollWheelZoom.enable());
+
+      const latlngs: L.LatLngExpression[] = stops.map((stop) => [stop.lat, stop.lng]);
+
+      if (mode === 'route' && latlngs.length > 1) {
+        L.polyline(latlngs, {
+          className: 'aw-route',
+          color: '#2563eb',
+          weight: 2.5,
+          opacity: 0.9,
+          dashArray: '2 9',
+          lineCap: 'round',
+        }).addTo(map);
+      }
+
+      stops.forEach((stop, order) => {
+        const count = stop.photos.length;
+        const icon =
+          mode === 'route'
+            ? L.divIcon({
+                className: 'aw-map-icon',
+                html: `<span class="aw-map-pin"><b>${order + 1}</b></span>`,
+                iconSize: [30, 38],
+                iconAnchor: [15, 37],
+                popupAnchor: [0, -34],
+              })
+            : L.divIcon({
+                className: 'aw-map-icon',
+                html: `<span class="aw-map-dot">${count > 1 ? `<i>${count}</i>` : ''}</span>`,
+                iconSize: [20, 20],
+                iconAnchor: [10, 10],
+                popupAnchor: [0, -12],
+              });
+        const marker = L.marker([stop.lat, stop.lng], { icon, title: stop.place, alt: stop.place }).addTo(map);
+        marker.bindPopup(this.buildPopup(stop, order), { className: 'aw-map-popup', maxWidth: 280, minWidth: 200 });
+        this.markers.push({ stop, marker });
+      });
+
+      map.fitBounds(L.latLngBounds(latlngs).pad(0.12), {
+        padding: [36, 36],
+        maxZoom: mode === 'route' ? 15 : 12,
+      });
+
+      // 明暗主题切换时更换底图
+      this.mo = new MutationObserver(() => {
+        const isDark = document.documentElement.classList.contains('dark');
+        this.tiles?.setUrl(isDark ? DARK_TILES : LIGHT_TILES);
+      });
+      this.mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+      loading?.remove();
+      if (this.pendingFocus !== undefined) {
+        this.focusPhoto(this.pendingFocus.index, this.pendingFocus.albumId);
+        this.pendingFocus = undefined;
+      }
+    }
+  }
+
+  if (!customElements.get('aw-footprint-map')) {
+    customElements.define('aw-footprint-map', AwFootprintMap);
+  }
+
+  // 页面上任何带 data-footprint-jump="照片下标" 的元素（时间线芯片、站点列表）点击后定位地图。
+  // data-footprint-album 可选，总览模式下用于区分不同相册里相同的照片下标。
+  // 用 document 级委托，ClientRouter 切换页面后依然有效。
+  document.addEventListener('click', (event) => {
+    const trigger = (event.target as HTMLElement).closest<HTMLElement>('[data-footprint-jump]');
+    if (!trigger) return;
+    document.dispatchEvent(
+      new CustomEvent('aw-footprint-focus', {
+        detail: { index: Number(trigger.dataset.footprintJump), albumId: trigger.dataset.footprintAlbum },
+      })
+    );
+  });
+</script>

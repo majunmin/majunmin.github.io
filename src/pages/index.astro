@@ -8,6 +8,7 @@ import { profile, features } from '~/data/site';
 import { resume } from '~/data/resume';
 import { fetchPosts } from '~/utils/blog';
 import { fetchAlbums, countPhotos } from '~/utils/gallery';
+import { collectFootprints, footprintStats } from '~/utils/footprints';
 import { getPermalink, getBlogPermalink } from '~/utils/permalinks';
 import { getFormattedDate } from '~/utils/utils';
 import { findImage } from '~/utils/images';
@@ -26,14 +27,25 @@ const latestPosts = await Promise.all(
 );
 
 const previewAlbums = allAlbums.slice(0, 3);
+const footprints = await collectFootprints(allAlbums);
+const footprintByAlbum = new Map(footprints.map((item) => [item.albumId, item.stops.length]));
+const footprintRegions = [
+  ...new Set(footprints.flatMap((item) => item.stops.map((stop) => stop.place.split('·')[0].trim()))),
+];
+const regionCount = footprintStats(footprints).regionCount;
 
-// 首页右侧的照片拼贴：取第一本相册的前三张照片
-const collagePhotos = await Promise.all(
-  (allAlbums[0]?.data.photos ?? []).slice(0, 3).map(async (photo) => ({
-    src: await findImage(photo.src),
-    alt: photo.alt || photo.caption || allAlbums[0].data.title,
-  }))
-);
+// 首页右侧的照片拼贴：取最新相册的前三张照片，链到对应相册，悬浮显示拍摄地点
+const collageAlbum = allAlbums[0];
+const collagePhotos = collageAlbum
+  ? await Promise.all(
+      collageAlbum.data.photos.slice(0, 3).map(async (photo) => ({
+        src: await findImage(photo.src),
+        alt: photo.alt || photo.caption || collageAlbum.data.title,
+        place: photo.place,
+        href: getPermalink(`/gallery/${collageAlbum.id}`),
+      }))
+    )
+  : [];
 
 const metadata = {
   title: `${profile.siteName} — ${profile.name} 的个人博客`,
@@ -75,18 +87,22 @@ const structuredData = [
     <div class="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
       <div class="lg:col-span-7">
         <p
-          class="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary dark:bg-primary/15"
+          class="aw-hero-enter aw-hero-d1 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary dark:bg-primary/15"
         >
           <span class="h-1.5 w-1.5 rounded-full bg-primary"></span>
           你好，我是{profile.name}
         </p>
-        <h1 class="mt-5 font-heading text-4xl leading-[1.2] font-bold tracking-tight text-heading sm:text-5xl">
+        <h1
+          class="aw-hero-enter aw-hero-d2 mt-5 font-heading text-4xl leading-[1.2] font-bold tracking-tight text-heading sm:text-5xl"
+        >
           写代码，也写生活。<br />
           <span class="text-primary">把光与时间，留在这里。</span>
         </h1>
-        <p class="mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">{profile.intro}</p>
+        <p class="aw-hero-enter aw-hero-d3 mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">
+          {profile.intro}
+        </p>
 
-        <div class="mt-8 flex flex-wrap items-center gap-3">
+        <div class="aw-hero-enter aw-hero-d4 mt-8 flex flex-wrap items-center gap-3">
           <a href={getBlogPermalink()} class="btn btn-primary px-6 py-3 text-base font-semibold">
             <Icon name="tabler:book-2" class="mr-2 h-5 w-5" />
             阅读博客
@@ -101,7 +117,7 @@ const structuredData = [
           }
         </div>
 
-        <ul class="mt-8 flex items-center gap-1">
+        <ul class="aw-hero-enter aw-hero-d5 mt-8 flex items-center gap-1">
           {
             profile.socials.map((social) => (
               <li>
@@ -127,38 +143,63 @@ const structuredData = [
       <div class="lg:col-span-5">
         {
           collagePhotos.length >= 3 ? (
-            <div class="relative">
-              <div class="grid aspect-[4/3] grid-cols-5 grid-rows-2 gap-3 sm:gap-4">
-                {collagePhotos.map((photo, index) => (
-                  <a
-                    href={getPermalink('/gallery')}
-                    class:list={[
-                      'group relative block overflow-hidden rounded-2xl bg-gray-100 shadow-sm ring-1 ring-black/5 dark:bg-slate-800 dark:ring-white/10',
-                      index === 0 ? 'col-span-3 row-span-2' : 'col-span-2',
-                    ]}
-                  >
-                    {photo.src && (
-                      <Image
-                        src={photo.src}
-                        alt={photo.alt}
-                        class="absolute inset-0 h-full w-full object-cover transition duration-700 ease-out group-hover:scale-105"
-                        widths={[400, 640, 900]}
-                        sizes="(max-width: 1023px) 50vw, 30vw"
-                        layout="cover"
-                        format="webp"
-                        loading="eager"
-                      />
-                    )}
-                  </a>
-                ))}
+            <div class="aw-hero-enter aw-hero-d4">
+              <div class="relative">
+                <div class="grid aspect-[4/3] grid-cols-5 grid-rows-2 gap-3 sm:gap-4">
+                  {collagePhotos.map((photo, index) => (
+                    <a
+                      href={photo.href}
+                      class:list={[
+                        'group relative block overflow-hidden rounded-2xl bg-gray-100 shadow-sm ring-1 ring-black/5 dark:bg-slate-800 dark:ring-white/10',
+                        index === 0 ? 'col-span-3 row-span-2' : 'col-span-2',
+                      ]}
+                      title={photo.place ? `${photo.place} · 查看相册` : '查看相册'}
+                    >
+                      {photo.src && (
+                        <Image
+                          src={photo.src}
+                          alt={photo.alt}
+                          class="absolute inset-0 h-full w-full object-cover transition duration-700 ease-out group-hover:scale-105"
+                          widths={[400, 640, 900]}
+                          sizes="(max-width: 1023px) 50vw, 30vw"
+                          layout="cover"
+                          format="webp"
+                          loading="eager"
+                        />
+                      )}
+                      {photo.place && (
+                        <span class="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1 bg-gradient-to-t from-black/70 via-black/30 to-transparent px-3 pt-7 pb-2 text-xs font-medium text-white opacity-0 transition duration-300 group-hover:opacity-100">
+                          <Icon name="tabler:map-pin" class="h-3.5 w-3.5 shrink-0" />
+                          <span class="truncate">{photo.place}</span>
+                        </span>
+                      )}
+                    </a>
+                  ))}
+                </div>
+                <a
+                  href={getPermalink('/gallery')}
+                  class="absolute -bottom-4 left-4 inline-flex items-center gap-2 rounded-full bg-page/95 px-4 py-2 text-sm font-medium text-heading shadow-lg ring-1 ring-black/5 backdrop-blur transition hover:text-primary dark:ring-white/10"
+                >
+                  <Icon name="tabler:photo" class="h-4 w-4 text-primary" />
+                  相册 · {allAlbums.length} 本 / {totalPhotos} 张
+                </a>
               </div>
-              <a
-                href={getPermalink('/gallery')}
-                class="absolute -bottom-4 left-4 inline-flex items-center gap-2 rounded-full bg-page/95 px-4 py-2 text-sm font-medium text-heading shadow-lg ring-1 ring-black/5 backdrop-blur transition hover:text-primary dark:ring-white/10"
-              >
-                <Icon name="tabler:photo" class="h-4 w-4 text-primary" />
-                相册 · {allAlbums.length} 本 / {totalPhotos} 张
-              </a>
+              {footprintRegions.length > 0 && (
+                <div class="mt-9 flex flex-wrap items-center gap-2">
+                  <span class="inline-flex items-center gap-1 text-xs font-semibold tracking-wide text-muted">
+                    <Icon name="tabler:route" class="h-3.5 w-3.5 text-accent" />
+                    足迹
+                  </span>
+                  {footprintRegions.map((region) => (
+                    <a
+                      href={getPermalink('/gallery')}
+                      class="rounded-full border border-black/10 px-2.5 py-0.5 text-xs text-muted transition hover:border-primary/50 hover:text-primary dark:border-white/15 dark:hover:border-primary/60"
+                    >
+                      {region}
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <div class="flex aspect-[4/3] items-center justify-center rounded-3xl bg-gradient-to-br from-primary to-secondary">
@@ -174,27 +215,27 @@ const structuredData = [
       <div>
         <dt class="text-sm text-muted">写下的文章</dt>
         <dd class="mt-1 font-heading text-3xl font-bold text-heading">
-          {allPosts.length}
+          <aw-count-up data-target={allPosts.length}>{allPosts.length}</aw-count-up>
           <span class="text-base font-medium text-muted">篇</span>
         </dd>
       </div>
       <div>
         <dt class="text-sm text-muted">整理的相册</dt>
         <dd class="mt-1 font-heading text-3xl font-bold text-heading">
-          {allAlbums.length}
+          <aw-count-up data-target={allAlbums.length}>{allAlbums.length}</aw-count-up>
           <span class="text-base font-medium text-muted">本</span>
         </dd>
       </div>
       <div>
-        <dt class="text-sm text-muted">收藏的照片</dt>
+        <dt class="text-sm text-muted">走过的目的地</dt>
         <dd class="mt-1 font-heading text-3xl font-bold text-heading">
-          {totalPhotos}
-          <span class="text-base font-medium text-muted">张</span>
+          <aw-count-up data-target={regionCount}>{regionCount}</aw-count-up>
+          <span class="text-base font-medium text-muted">个</span>
         </dd>
       </div>
       <div>
         <dt class="text-sm text-muted">最近更新</dt>
-        <dd class="mt-1 font-heading text-3xl font-bold text-heading">
+        <dd class="mt-1.5 font-heading text-xl font-semibold text-heading sm:text-2xl">
           {allPosts[0] ? getFormattedDate(allPosts[0].publishDate) : '—'}
         </dd>
       </div>
@@ -282,7 +323,7 @@ const structuredData = [
         previewAlbums.length > 0 ? (
           <div class="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {previewAlbums.map((album) => (
-              <AlbumCard album={album} />
+              <AlbumCard album={album} footprintCount={footprintByAlbum.get(album.id)} />
             ))}
           </div>
         ) : (
@@ -340,8 +381,18 @@ const structuredData = [
   <section class="py-14 sm:py-20">
     <div class="mx-auto max-w-6xl px-4 sm:px-6">
       <div
-        class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-secondary px-6 py-10 text-white shadow-lg sm:px-12 sm:py-14"
+        class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-secondary to-accent px-6 py-10 text-white shadow-lg sm:px-12 sm:py-14"
       >
+        <div class="aw-grain pointer-events-none absolute inset-0" aria-hidden="true"></div>
+        <div
+          class="pointer-events-none absolute -top-28 -right-20 h-80 w-80 rounded-full bg-white/15 blur-3xl"
+          aria-hidden="true"
+        >
+        </div>
+        <Icon
+          name="tabler:aperture"
+          class="pointer-events-none absolute -right-10 -bottom-14 h-60 w-60 rotate-12 text-white/10"
+        />
         <div class="relative z-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
           <div>
             <h2 class="font-heading text-2xl font-bold tracking-tight sm:text-3xl">
@@ -360,4 +411,83 @@ const structuredData = [
       </div>
     </div>
   </section>
+
+  <style>
+    /* Hero 入场：分级上浮渐显，尊重系统减弱动效设置 */
+    @media (prefers-reduced-motion: no-preference) {
+      .aw-hero-enter {
+        opacity: 0;
+        animation: aw-hero-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      .aw-hero-d1 {
+        animation-delay: 0.05s;
+      }
+      .aw-hero-d2 {
+        animation-delay: 0.14s;
+      }
+      .aw-hero-d3 {
+        animation-delay: 0.24s;
+      }
+      .aw-hero-d4 {
+        animation-delay: 0.34s;
+      }
+      .aw-hero-d5 {
+        animation-delay: 0.44s;
+      }
+      @keyframes aw-hero-rise {
+        from {
+          opacity: 0;
+          transform: translateY(18px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+    }
+
+    /* 联系卡片的细颗粒质感 */
+    .aw-grain {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+      opacity: 0.07;
+      mix-blend-mode: overlay;
+    }
+  </style>
+
+  <script>
+    // 统计数字滚动入场：服务端已渲染最终值，进入视口时从 0 缓动到目标值
+    class AwCountUp extends HTMLElement {
+      private io?: IntersectionObserver;
+
+      connectedCallback() {
+        const target = Number(this.dataset.target);
+        if (!Number.isFinite(target) || target <= 0) return;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        this.io = new IntersectionObserver(
+          (entries) => {
+            if (!entries.some((entry) => entry.isIntersecting)) return;
+            this.io?.disconnect();
+            const start = performance.now();
+            const duration = 900;
+            const tick = (now: number) => {
+              const progress = Math.min((now - start) / duration, 1);
+              this.textContent = String(Math.round(target * (1 - Math.pow(1 - progress, 3))));
+              if (progress < 1) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+          },
+          { threshold: 0.4 }
+        );
+        this.io.observe(this);
+      }
+
+      disconnectedCallback() {
+        this.io?.disconnect();
+      }
+    }
+
+    if (!customElements.get('aw-count-up')) {
+      customElements.define('aw-count-up', AwCountUp);
+    }
+  </script>
 </Layout>

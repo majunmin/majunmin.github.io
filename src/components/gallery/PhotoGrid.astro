@@ -11,9 +11,11 @@ import { formatGps, getGpsMapUrl, resolvePhotoMeta, type AlbumPhoto } from '~/ut
 export interface Props {
   photos: AlbumPhoto[];
   albumTitle?: string;
+  /** 页面上有足迹地图时，照片的地点信息可点击定位到地图 */
+  mapLinked?: boolean;
 }
 
-const { photos, albumTitle = '' } = Astro.props;
+const { photos, albumTitle = '', mapLinked = false } = Astro.props;
 
 const items = await Promise.all(
   photos.map(async (photo, index) => {
@@ -54,7 +56,7 @@ const items = await Promise.all(
   <div class="columns-1 gap-4 sm:columns-2 lg:columns-3">
     {
       items.map((photo) => (
-        <figure class="mb-4 break-inside-avoid">
+        <figure id={`photo-${photo.index}`} class="mb-4 break-inside-avoid scroll-mt-28">
           <button
             type="button"
             class="group relative block w-full cursor-zoom-in overflow-hidden rounded-xl bg-gray-100 shadow-sm ring-1 ring-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-slate-800 dark:ring-white/10"
@@ -99,12 +101,23 @@ const items = await Promise.all(
                   {photo.meta.shutter && <span>快门 {photo.meta.shutter}</span>}
                   {photo.meta.iso && <span>ISO {photo.meta.iso}</span>}
                   {photo.meta.focalLength && <span>{photo.meta.focalLength}</span>}
-                  {photo.locationText && (
-                    <span class="inline-flex items-center gap-1">
-                      <Icon name="tabler:map-pin" class="h-3.5 w-3.5" />
-                      {photo.locationText}
-                    </span>
-                  )}
+                  {photo.locationText &&
+                    (mapLinked && photo.meta.gps ? (
+                      <button
+                        type="button"
+                        class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-primary transition hover:bg-primary/20 dark:bg-primary/15 dark:hover:bg-primary/25"
+                        data-aw-focus-map={photo.index}
+                        title="在足迹地图中查看"
+                      >
+                        <Icon name="tabler:map-pin" class="h-3.5 w-3.5" />
+                        {photo.locationText}
+                      </button>
+                    ) : (
+                      <span class="inline-flex items-center gap-1">
+                        <Icon name="tabler:map-pin" class="h-3.5 w-3.5" />
+                        {photo.locationText}
+                      </span>
+                    ))}
                 </p>
               )}
             </figcaption>
@@ -246,6 +259,29 @@ const items = await Promise.all(
           dialog.showModal();
         })
       );
+
+      // 地点标签 → 通知足迹地图定位到这张照片
+      this.querySelectorAll<HTMLButtonElement>('[data-aw-focus-map]').forEach((btn) =>
+        btn.addEventListener('click', () => {
+          document.dispatchEvent(
+            new CustomEvent('aw-footprint-focus', { detail: { index: Number(btn.dataset.awFocusMap) } })
+          );
+        })
+      );
+
+      // 从足迹地图跳转过来（#photo-N）时滚动到对应照片并短暂高亮
+      const hashMatch = location.hash.match(/^#photo-(\d+)$/);
+      if (hashMatch) {
+        const figure = this.querySelector<HTMLElement>(`#photo-${CSS.escape(hashMatch[1])}`);
+        const target = figure?.querySelector<HTMLButtonElement>('[data-aw-photo]');
+        if (figure && target) {
+          setTimeout(() => {
+            figure.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('ring-2', 'ring-primary');
+            setTimeout(() => target.classList.remove('ring-2', 'ring-primary'), 2400);
+          }, 100);
+        }
+      }
 
       dialog.querySelector('[data-aw-photo-prev]')?.addEventListener('click', () => show(current - 1));
       dialog.querySelector('[data-aw-photo-next]')?.addEventListener('click', () => show(current + 1));

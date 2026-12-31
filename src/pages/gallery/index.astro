@@ -1,47 +1,219 @@
 ---
 import Layout from '~/layouts/PageLayout.astro';
+import { Icon } from 'astro-icon/components';
 import AlbumCard from '~/components/gallery/AlbumCard.astro';
+import FootprintMap from '~/components/gallery/FootprintMap.astro';
 import { fetchAlbums, countPhotos } from '~/utils/gallery';
+import { collectFootprints, footprintStats } from '~/utils/footprints';
 import { profile } from '~/data/site';
 
 const albums = await fetchAlbums();
 const photoCount = countPhotos(albums);
+const footprints = await collectFootprints(albums);
+const stats = footprintStats(footprints);
+const footprintByAlbum = new Map(footprints.map((item) => [item.albumId, item.stops.length]));
+
+// 足迹时间线：按相册日期从新到旧，一站一枚芯片，点击定位到地图
+const timeline = footprints.flatMap((album) =>
+  album.stops.map((stop) => ({
+    place: stop.place,
+    dateText: album.dateText,
+    albumTitle: album.albumTitle,
+    albumId: album.albumId,
+    photoIndex: stop.photos[0].index,
+  }))
+);
+
+const views = [
+  { id: 'albums', label: '相册视图', icon: 'tabler:layout-grid' },
+  { id: 'footprints', label: '足迹地图', icon: 'tabler:map-2' },
+];
 
 const metadata = {
   title: '相册',
-  description: '旅行、城市与日常里拍下的照片，按主题整理成册。',
+  description: '旅行、城市与日常里拍下的照片，按主题整理成册，也可切换足迹地图沿坐标重走一遍。',
 };
 ---
 
 <Layout metadata={metadata}>
+  {/* 在列表绘制前应用保存的视图，避免默认视图闪烁 */}
+  <script is:inline>
+    (() => {
+      try {
+        const saved = localStorage.getItem('aw-gallery-view');
+        if (saved === 'albums' || saved === 'footprints') {
+          document.documentElement.dataset.galleryView = saved;
+        }
+      } catch {
+        /* ignore private-mode storage errors */
+      }
+    })();
+  </script>
+
   <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:py-20">
     <header
       class="max-w-2xl intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade"
     >
-      <p class="mb-3 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Gallery</p>
+      <p class="mb-3 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Gallery · Footprints</p>
       <h1 class="font-heading text-4xl font-bold tracking-tight text-heading sm:text-5xl">相册</h1>
       <p class="mt-4 text-lg leading-relaxed text-muted">
-        用镜头收集的光线和片段，一共 {albums.length} 本相册、{photoCount} 张照片。点开任意一本，慢慢看。
+        用镜头收集的光线和片段，一共 {albums.length} 本相册、{photoCount} 张照片。点开任意一本慢慢看；切换到足迹地图，还能沿着坐标重走一遍。
       </p>
     </header>
 
-    {
-      albums.length > 0 ? (
-        <div class="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-          {albums.map((album) => (
-            <AlbumCard album={album} />
-          ))}
-        </div>
-      ) : (
-        <p class="mt-10 rounded-2xl border border-dashed border-black/10 p-8 text-muted dark:border-white/15">
-          还没有相册。在 <code>src/data/album/</code> 下新建一个 Markdown 文件，就能发布第一本相册。
+    <div class="gallery-explorer mt-10">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-muted">
+          {albums.length} 本相册 · {photoCount} 张照片
+          {stats.stopCount > 0 && <span class="hidden sm:inline"> · {stats.stopCount} 个足迹点</span>}
         </p>
-      )
-    }
+        <div
+          class="flex items-center gap-1 rounded-full border border-black/10 bg-page p-1 shadow-sm dark:border-white/10"
+          role="group"
+          aria-label="切换相册视图"
+        >
+          {
+            views.map((view) => (
+              <button
+                type="button"
+                data-gallery-view-btn={view.id}
+                class="view-btn inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition"
+                title={view.label}
+                aria-label={view.label}
+                aria-pressed="false"
+              >
+                <Icon name={view.icon} class="h-4.5 w-4.5" />
+              </button>
+            ))
+          }
+        </div>
+      </div>
+
+      {/* 相册视图（默认） */}
+      <div class="view view-albums mt-6">
+        {
+          albums.length > 0 ? (
+            <div class="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {albums.map((album) => (
+                <AlbumCard album={album} footprintCount={footprintByAlbum.get(album.id)} />
+              ))}
+            </div>
+          ) : (
+            <p class="rounded-2xl border border-dashed border-black/10 p-8 text-muted dark:border-white/15">
+              还没有相册。在 <code>src/data/album/</code> 下新建一个 Markdown 文件，就能发布第一本相册。
+            </p>
+          )
+        }
+      </div>
+
+      {/* 足迹地图视图（可选） */}
+      {
+        stats.stopCount > 0 && (
+          <div class="view view-footprints mt-6">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3.5 py-1.5 text-sm font-semibold text-primary dark:bg-primary/15">
+                <Icon name="tabler:map-pin" class="h-4 w-4" />
+                {stats.stopCount} 个足迹点
+              </span>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-accent/10 px-3.5 py-1.5 text-sm font-semibold text-accent dark:bg-accent/15">
+                <Icon name="tabler:world" class="h-4 w-4" />
+                {stats.regionCount} 个目的地
+              </span>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-black/5 px-3.5 py-1.5 text-sm font-medium text-muted dark:bg-white/10">
+                <Icon name="tabler:photo" class="h-4 w-4" />
+                {stats.photoCount} 张带坐标的照片
+              </span>
+            </div>
+
+            <div class="mt-5">
+              <FootprintMap footprints={footprints} mode="overview" />
+            </div>
+
+            <div class="mt-6">
+              <p class="mb-3 flex items-center gap-1.5 text-sm font-semibold text-heading">
+                <Icon name="tabler:route" class="h-4 w-4 text-primary" />
+                足迹时间线
+                <span class="font-normal text-muted">· 点击任意一站，在地图上定位</span>
+              </p>
+              <div class="aw-scrollbar -mx-1 flex gap-2.5 overflow-x-auto px-1 pt-1 pb-3">
+                {timeline.map((item) => (
+                  <button
+                    type="button"
+                    class="group flex shrink-0 cursor-pointer flex-col items-start rounded-xl border border-black/10 bg-white/60 px-3.5 py-2 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md dark:border-white/10 dark:bg-white/5 dark:hover:border-primary/60"
+                    data-footprint-jump={item.photoIndex}
+                    data-footprint-album={item.albumId}
+                    title={`${item.albumTitle} · ${item.dateText}`}
+                  >
+                    <span class="text-[11px] text-muted">{item.dateText}</span>
+                    <span class="mt-0.5 inline-flex items-center gap-1 text-sm font-medium text-heading transition group-hover:text-primary">
+                      <Icon name="tabler:map-pin" class="h-3.5 w-3.5 text-accent" />
+                      {item.place}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )
+      }
+    </div>
 
     <p class="mt-12 text-sm text-muted">
       照片拍得一般，但都是自己按下的快门。想聊摄影，欢迎
       <a class="text-primary underline-offset-2 hover:underline" href={`mailto:${profile.email}`}>给我写信</a>。
     </p>
   </section>
+
+  <script>
+    const GALLERY_VIEWS = ['albums', 'footprints'] as const;
+
+    const syncViewButtons = (view: string) => {
+      document.querySelectorAll<HTMLButtonElement>('[data-gallery-view-btn]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.galleryViewBtn === view));
+      });
+    };
+
+    // 事件委托：监听器只注册一次，视图过渡导航后依然有效
+    document.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-gallery-view-btn]');
+      if (!button) return;
+      const view = button.dataset.galleryViewBtn;
+      if (!view || !(GALLERY_VIEWS as readonly string[]).includes(view)) return;
+      document.documentElement.dataset.galleryView = view;
+      try {
+        localStorage.setItem('aw-gallery-view', view);
+      } catch {
+        /* ignore private-mode storage errors */
+      }
+      syncViewButtons(view);
+    });
+
+    syncViewButtons(document.documentElement.dataset.galleryView || 'albums');
+    document.addEventListener('astro:page-load', () => {
+      syncViewButtons(document.documentElement.dataset.galleryView || 'albums');
+    });
+  </script>
+
+  <style is:global>
+    .gallery-explorer .view {
+      display: none;
+    }
+    html:not([data-gallery-view]) .gallery-explorer .view-albums,
+    html[data-gallery-view='albums'] .gallery-explorer .view-albums {
+      display: block;
+    }
+    html[data-gallery-view='footprints'] .gallery-explorer .view-footprints {
+      display: block;
+    }
+
+    .gallery-explorer .view-btn:hover {
+      color: var(--aw-color-primary);
+    }
+    html:not([data-gallery-view]) .gallery-explorer .view-btn[data-gallery-view-btn='albums'],
+    html[data-gallery-view='albums'] .gallery-explorer .view-btn[data-gallery-view-btn='albums'],
+    html[data-gallery-view='footprints'] .gallery-explorer .view-btn[data-gallery-view-btn='footprints'] {
+      background-color: var(--aw-color-primary);
+      color: var(--aw-color-bg-page);
+    }
+  </style>
 </Layout>

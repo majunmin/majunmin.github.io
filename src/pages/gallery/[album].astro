@@ -6,7 +6,9 @@ import Layout from '~/layouts/PageLayout.astro';
 import Breadcrumbs from '~/components/common/Breadcrumbs.astro';
 import PhotoGrid from '~/components/gallery/PhotoGrid.astro';
 import AlbumCard from '~/components/gallery/AlbumCard.astro';
+import FootprintMap from '~/components/gallery/FootprintMap.astro';
 import { fetchAlbums, type Album } from '~/utils/gallery';
+import { collectAlbumFootprints, collectFootprints } from '~/utils/footprints';
 import { getPermalink } from '~/utils/permalinks';
 import { getFormattedDate } from '~/utils/utils';
 
@@ -26,6 +28,10 @@ const { title, description, date, location, photos, cover, tags } = album.data;
 const { Content } = await render(album);
 const hasBody = Boolean(album.body?.trim());
 const otherAlbums = (await fetchAlbums()).filter((item) => item.id !== album.id).slice(0, 3);
+const footprints = await collectAlbumFootprints(album);
+const otherFootprints = new Map(
+  (await collectFootprints(otherAlbums)).map((item) => [item.albumId, item.stops.length])
+);
 
 const metadata = {
   title,
@@ -44,6 +50,19 @@ const breadcrumbs = [
 ---
 
 <Layout metadata={metadata}>
+  {/* 在绘制前应用保存的足迹路线开关，避免闪烁 */}
+  <script is:inline>
+    (() => {
+      try {
+        if (localStorage.getItem('aw-album-route') === 'on') {
+          document.documentElement.dataset.albumRoute = 'on';
+        }
+      } catch {
+        /* ignore private-mode storage errors */
+      }
+    })();
+  </script>
+
   <Breadcrumbs bar items={breadcrumbs} />
 
   <section class="mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-14">
@@ -89,8 +108,65 @@ const breadcrumbs = [
       }
     </header>
 
+    {
+      footprints.stops.length > 0 && (
+        <section class="mt-10" data-album-route-section>
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="flex items-center gap-2 font-heading text-xl font-bold tracking-tight text-heading">
+              <Icon name="tabler:route" class="h-5 w-5 text-primary" />
+              这一路的足迹
+            </h2>
+            <p class="text-sm text-muted">{footprints.stops.length} 站 · 按拍摄顺序串联 · 点击站点在地图上定位</p>
+          </div>
+          <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <FootprintMap footprints={[footprints]} mode="route" class="h-[320px] sm:h-[400px]" />
+            <ol class="aw-scrollbar flex gap-2 overflow-x-auto pb-2 lg:max-h-[400px] lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:pr-1 lg:pb-0">
+              {footprints.stops.map((stop, order) => (
+                <li class="shrink-0 lg:shrink">
+                  <button
+                    type="button"
+                    data-footprint-jump={stop.photos[0].index}
+                    data-footprint-album={album.id}
+                    title={`第 ${order + 1} 站 · ${stop.place}`}
+                    class="group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-black/10 bg-white/60 px-3.5 py-2.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md dark:border-white/10 dark:bg-white/5 dark:hover:border-primary/60"
+                  >
+                    <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-white dark:text-slate-900">
+                      {order + 1}
+                    </span>
+                    <span class="min-w-0">
+                      <span class="block truncate text-sm font-medium text-heading transition group-hover:text-primary">
+                        {stop.place}
+                      </span>
+                      <span class="block text-xs whitespace-nowrap text-muted">{stop.photos.length} 张照片</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      )
+    }
+
     <div class="mt-10">
-      <PhotoGrid photos={photos} albumTitle={title} />
+      {
+        footprints.stops.length > 0 && (
+          <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-muted">{photos.length} 张照片 · 点击放大，方向键切换</p>
+            <button
+              type="button"
+              data-album-route-toggle
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/10 px-3.5 py-1.5 text-sm font-medium text-muted shadow-sm transition hover:border-primary/50 hover:text-primary dark:border-white/15 dark:hover:border-primary/60"
+              aria-pressed="false"
+              title="显示或隐藏足迹路线地图"
+            >
+              <Icon name="tabler:route" class="h-4 w-4" />
+              足迹路线
+            </button>
+          </div>
+        )
+      }
+      <PhotoGrid photos={photos} albumTitle={title} mapLinked={footprints.stops.length > 0} />
     </div>
 
     <div
@@ -103,7 +179,7 @@ const breadcrumbs = [
         <Icon name="tabler:arrow-left" class="h-4 w-4" />
         返回全部相册
       </a>
-      <p class="text-sm text-muted">点击照片可以放大查看，方向键切换上一张 / 下一张。</p>
+      <p class="text-sm text-muted">点击照片可以放大查看，方向键切换；点地点标签可定位到足迹地图。</p>
     </div>
   </section>
 
@@ -113,10 +189,65 @@ const breadcrumbs = [
         <h2 class="font-heading text-2xl font-bold tracking-tight text-heading">更多相册</h2>
         <div class="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
           {otherAlbums.map((item) => (
-            <AlbumCard album={item} />
+            <AlbumCard album={item} footprintCount={otherFootprints.get(item.id)} />
           ))}
         </div>
       </section>
     )
   }
+
+  <script>
+    const syncRouteToggle = () => {
+      const on = document.documentElement.dataset.albumRoute === 'on';
+      document.querySelectorAll<HTMLButtonElement>('[data-album-route-toggle]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(on));
+      });
+    };
+
+    const setRoute = (on: boolean) => {
+      if (on) {
+        document.documentElement.dataset.albumRoute = 'on';
+      } else {
+        delete document.documentElement.dataset.albumRoute;
+      }
+      try {
+        localStorage.setItem('aw-album-route', on ? 'on' : 'off');
+      } catch {
+        /* ignore private-mode storage errors */
+      }
+      syncRouteToggle();
+    };
+
+    // 事件委托：视图过渡导航后依然有效
+    document.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-album-route-toggle]');
+      if (!button) return;
+      setRoute(document.documentElement.dataset.albumRoute !== 'on');
+    });
+
+    // 点照片地点标签时，若路线地图收起则自动展开，地图初始化后会接着定位
+    document.addEventListener('aw-footprint-focus', () => {
+      const section = document.querySelector('[data-album-route-section]');
+      if (!section || document.documentElement.dataset.albumRoute === 'on') return;
+      setRoute(true);
+      setTimeout(() => section.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+    });
+
+    syncRouteToggle();
+    document.addEventListener('astro:page-load', syncRouteToggle);
+  </script>
+
+  <style is:global>
+    html:not([data-album-route='on']) [data-album-route-section] {
+      display: none;
+    }
+    [data-album-route-toggle][aria-pressed='true'] {
+      background-color: var(--aw-color-primary);
+      border-color: transparent;
+      color: var(--aw-color-bg-page);
+    }
+    [data-album-route-toggle][aria-pressed='true']:hover {
+      color: var(--aw-color-bg-page);
+    }
+  </style>
 </Layout>

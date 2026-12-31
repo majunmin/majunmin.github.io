@@ -8,9 +8,11 @@ import type { Album } from '~/utils/gallery';
 
 export interface Props {
   album: Album;
+  /** 有坐标的足迹点数量，传入后在封面显示徽标 */
+  footprintCount?: number;
 }
 
-const { album } = Astro.props;
+const { album, footprintCount } = Astro.props;
 const { title, description, date, location, cover, coverAlt, photos } = album.data;
 const coverImage = await findImage(cover);
 const link = getPermalink(`/gallery/${album.id}`);
@@ -50,11 +52,21 @@ const link = getPermalink(`/gallery/${album.id}`);
             {location && <span>{location}</span>}
           </p>
         </div>
-        <span
-          class="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm"
-        >
-          <Icon name="tabler:photo" class="h-3.5 w-3.5" />
-          {photos.length} 张
+        <span class="flex shrink-0 flex-col items-end gap-1.5">
+          <span
+            class="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm"
+          >
+            <Icon name="tabler:photo" class="h-3.5 w-3.5" />
+            {photos.length} 张
+          </span>
+          {
+            footprintCount !== undefined && footprintCount > 0 && (
+              <span class="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm">
+                <Icon name="tabler:map-pin" class="h-3.5 w-3.5" />
+                {footprintCount} 处足迹
+              </span>
+            )
+          }
         </span>
       </div>
     </div>

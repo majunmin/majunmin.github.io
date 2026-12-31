@@ -45,13 +45,12 @@ const views = [
           <button
             type="button"
             data-blog-view-btn={view.id}
-            class="view-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-muted transition"
+            class="view-btn inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition"
             title={view.label}
             aria-label={view.label}
             aria-pressed="false"
           >
-            <Icon name={view.icon} class="h-4 w-4" />
-            <span class="hidden sm:inline">{view.label}</span>
+            <Icon name={view.icon} class="h-4.5 w-4.5" />
           </button>
         ))
       }
@@ -110,9 +109,9 @@ const views = [
     syncViewButtons(view);
   });
 
-  syncViewButtons(document.documentElement.dataset.blogView || 'large');
+  syncViewButtons(document.documentElement.dataset.blogView || 'compact');
   document.addEventListener('astro:page-load', () => {
-    syncViewButtons(document.documentElement.dataset.blogView || 'large');
+    syncViewButtons(document.documentElement.dataset.blogView || 'compact');
   });
 </script>
 
@@ -120,11 +119,11 @@ const views = [
   .blog-explorer .view {
     display: none;
   }
-  html:not([data-blog-view]) .blog-explorer .view-large,
-  html[data-blog-view='large'] .blog-explorer .view-large {
+  html:not([data-blog-view]) .blog-explorer .view-compact,
+  html[data-blog-view='compact'] .blog-explorer .view-compact {
     display: block;
   }
-  html[data-blog-view='compact'] .blog-explorer .view-compact {
+  html[data-blog-view='large'] .blog-explorer .view-large {
     display: block;
   }
   html[data-blog-view='grid'] .blog-explorer .view-grid {
@@ -134,7 +133,7 @@ const views = [
   .blog-explorer .view-btn:hover {
     color: var(--aw-color-primary);
   }
-  html:not([data-blog-view]) .blog-explorer .view-btn[data-blog-view-btn='large'],
+  html:not([data-blog-view]) .blog-explorer .view-btn[data-blog-view-btn='compact'],
   html[data-blog-view='large'] .blog-explorer .view-btn[data-blog-view-btn='large'],
   html[data-blog-view='compact'] .blog-explorer .view-btn[data-blog-view-btn='compact'],
   html[data-blog-view='grid'] .blog-explorer .view-btn[data-blog-view-btn='grid'] {
