@@ -65,10 +65,10 @@ const breadcrumbs = [
 
   <Breadcrumbs bar items={breadcrumbs} />
 
-  <section class="mx-auto max-w-6xl px-4 pt-10 pb-16 sm:px-6 sm:pt-14">
+  <section class="mx-auto max-w-6xl px-4 pt-8 pb-12 sm:px-6 sm:pt-10">
     <header class="max-w-3xl">
       <p class="mb-3 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Album</p>
-      <h1 class="font-heading text-4xl font-bold tracking-tight text-heading sm:text-5xl">{title}</h1>
+      <h1 class="font-heading text-2xl font-bold tracking-tight text-heading sm:text-3xl">{title}</h1>
       <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
         <span class="inline-flex items-center gap-1.5">
           <Icon name="tabler:calendar" class="h-4 w-4" />
@@ -87,7 +87,7 @@ const breadcrumbs = [
           {photos.length} 张照片
         </span>
       </div>
-      {description && <p class="mt-5 text-lg leading-relaxed text-muted">{description}</p>}
+      {description && <p class="mt-4 text-base leading-relaxed text-muted">{description}</p>}
       {
         hasBody && (
           <div class="prose prose-sm dark:prose-invert mt-4 max-w-2xl text-muted">
@@ -112,7 +112,7 @@ const breadcrumbs = [
       footprints.stops.length > 0 && (
         <section class="mt-10" data-album-route-section>
           <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 class="flex items-center gap-2 font-heading text-xl font-bold tracking-tight text-heading">
+            <h2 class="flex items-center gap-2 font-heading text-lg font-bold tracking-tight text-heading">
               <Icon name="tabler:route" class="h-5 w-5 text-primary" />
               这一路的足迹
             </h2>
@@ -186,8 +186,8 @@ const breadcrumbs = [
   {
     otherAlbums.length > 0 && (
       <section class="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-        <h2 class="font-heading text-2xl font-bold tracking-tight text-heading">更多相册</h2>
-        <div class="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+        <h2 class="font-heading text-xl font-bold tracking-tight text-heading">更多相册</h2>
+        <div class="mt-5 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
           {otherAlbums.map((item) => (
             <AlbumCard album={item} footprintCount={otherFootprints.get(item.id)} />
           ))}

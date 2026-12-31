@@ -58,7 +58,7 @@ const personSchema = {
               />
             ) : (
               <div
-                class="flex h-24 w-24 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-secondary font-heading text-4xl font-bold text-white shadow-md sm:h-28 sm:w-28 sm:text-5xl"
+                class="flex h-24 w-24 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-secondary font-heading text-3xl font-bold text-white shadow-md sm:h-28 sm:w-28 sm:text-4xl"
                 aria-hidden="true"
               >
                 {monogram}
@@ -69,8 +69,8 @@ const personSchema = {
 
         <div class="min-w-0 flex-1">
           <p class="text-sm font-semibold tracking-[0.22em] text-primary uppercase">Resume</p>
-          <h1 class="mt-2 font-heading text-3xl font-bold tracking-tight text-heading sm:text-4xl">{profile.name}</h1>
-          <p class="mt-2 text-lg font-medium text-default">{profile.role}</p>
+          <h1 class="mt-2 font-heading text-2xl font-bold tracking-tight text-heading sm:text-3xl">{profile.name}</h1>
+          <p class="mt-2 text-base font-medium text-default">{profile.role}</p>
           <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
             <span class="inline-flex items-center gap-1.5">
               <Icon name="tabler:map-pin" class="h-4 w-4" />
@@ -113,7 +113,7 @@ const personSchema = {
         {
           resume.stats.map((stat) => (
             <div>
-              <div class="font-heading text-3xl font-bold text-primary">{stat.value}</div>
+              <div class="font-heading text-2xl font-bold text-primary">{stat.value}</div>
               <div class="mt-1 text-sm text-muted">{stat.label}</div>
             </div>
           ))

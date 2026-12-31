@@ -15,57 +15,42 @@ const { post } = Astro.props;
 const image = await findImage(post.image);
 
 const link = APP_BLOG?.post?.isEnabled ? getPermalink(post.permalink, 'post') : '';
+const Tag = link ? 'a' : 'div';
 ---
 
 <article
-  class="mb-6 transition intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade"
+  class="mb-4 transition intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade"
 >
-  <div class="relative md:h-64 bg-gray-400 dark:bg-slate-700 rounded shadow-lg mb-6">
+  <Tag
+    {...link ? { href: link } : {}}
+    class="group flex items-center gap-3 rounded-xl border border-black/5 bg-white/60 p-3 shadow-sm transition hover:border-primary/40 hover:shadow-md dark:border-white/10 dark:bg-white/[0.03] sm:gap-4"
+  >
     {
-      image &&
-        (link ? (
-          <a href={link}>
-            <Image
-              src={image}
-              class="w-full md:h-full object-cover rounded shadow-lg bg-gray-400 dark:bg-slate-700"
-              widths={[400, 900]}
-              width={900}
-              height={506}
-              sizes="(max-width: 900px) 400px, 900px"
-              alt={post.title}
-              format="webp"
-              loading="lazy"
-              decoding="async"
-            />
-          </a>
-        ) : (
+      image && (
+        <div class="relative h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-gray-400 dark:bg-slate-700 sm:h-20 sm:w-32">
           <Image
             src={image}
-            class="w-full md:h-full object-cover rounded shadow-lg bg-gray-400 dark:bg-slate-700"
-            widths={[400, 900]}
-            width={900}
-            height={506}
-            sizes="(max-width: 900px) 400px, 900px"
+            class="h-full w-full object-cover"
+            layout="cover"
+            widths={[128, 256]}
+            width={256}
+            height={160}
+            sizes="(max-width: 640px) 96px, 128px"
             alt={post.title}
             format="webp"
             loading="lazy"
             decoding="async"
           />
-        ))
-    }
-  </div>
-
-  <h3 class="text-xl sm:text-2xl font-bold leading-tight mb-2 font-heading dark:text-slate-300">
-    {
-      link ? (
-        <a class="inline-block hover:text-primary dark:hover:text-blue-700 transition ease-in duration-200" href={link}>
-          {post.title}
-        </a>
-      ) : (
-        post.title
+        </div>
       )
     }
-  </h3>
-
-  <p class="text-muted dark:text-slate-400 text-lg">{post.excerpt}</p>
+    <div class="min-w-0 flex-1">
+      <h3
+        class="line-clamp-2 font-heading text-sm font-semibold leading-snug text-heading transition group-hover:text-primary sm:text-base dark:text-slate-300"
+      >
+        {post.title}
+      </h3>
+      {post.excerpt && <p class="mt-1 line-clamp-1 text-xs text-muted sm:text-sm">{post.excerpt}</p>}
+    </div>
+  </Tag>
 </article>

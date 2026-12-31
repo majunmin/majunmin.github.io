@@ -17,10 +17,10 @@ const image = (await findImage(post.image)) as ImageMetadata | undefined;
 const link = APP_BLOG?.post?.isEnabled ? getPermalink(post.permalink, 'post') : '';
 ---
 
-<article class="group flex gap-4 py-5 first:pt-0 sm:gap-5">
+<article class="group flex gap-4 py-4 first:pt-0 sm:gap-5">
   <a
     href={link}
-    class="relative block h-20 w-28 shrink-0 overflow-hidden rounded-xl bg-gray-100 ring-1 ring-black/5 dark:bg-slate-800 dark:ring-white/10 sm:h-24 sm:w-36"
+    class="relative block h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-gray-100 ring-1 ring-black/5 dark:bg-slate-800 dark:ring-white/10 sm:h-20 sm:w-32"
     tabindex="-1"
     aria-hidden="true"
   >
@@ -31,7 +31,7 @@ const link = APP_BLOG?.post?.isEnabled ? getPermalink(post.permalink, 'post') : 
           alt={post.imageAlt || post.title}
           class="h-full w-full object-cover transition duration-500 ease-out group-hover:scale-105"
           widths={[200, 400]}
-          sizes="144px"
+          sizes="128px"
           layout="cover"
           format="webp"
         />
@@ -55,7 +55,7 @@ const link = APP_BLOG?.post?.isEnabled ? getPermalink(post.permalink, 'post') : 
       }
       {post.readingTime && <span>约 {post.readingTime} 分钟</span>}
     </div>
-    <h2 class="mt-1 font-heading text-lg leading-snug font-bold text-heading sm:text-xl">
+    <h2 class="mt-1 font-heading text-base leading-snug font-bold text-heading sm:text-lg">
       {
         link ? (
           <a class="transition group-hover:text-primary" href={link}>

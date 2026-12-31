@@ -2,10 +2,8 @@
 import { Icon } from 'astro-icon/components';
 import Layout from '~/layouts/PageLayout.astro';
 import Image from '~/components/common/Image.astro';
-import AlbumCard from '~/components/gallery/AlbumCard.astro';
 import StructuredData from '~/components/common/StructuredData.astro';
 import { profile, features } from '~/data/site';
-import { resume } from '~/data/resume';
 import { fetchPosts } from '~/utils/blog';
 import { fetchAlbums, countPhotos } from '~/utils/gallery';
 import { collectFootprints, footprintStats } from '~/utils/footprints';
@@ -26,9 +24,7 @@ const latestPosts = await Promise.all(
   }))
 );
 
-const previewAlbums = allAlbums.slice(0, 3);
 const footprints = await collectFootprints(allAlbums);
-const footprintByAlbum = new Map(footprints.map((item) => [item.albumId, item.stops.length]));
 const footprintRegions = [
   ...new Set(footprints.flatMap((item) => item.stops.map((stop) => stop.place.split('·')[0].trim()))),
 ];
@@ -83,8 +79,8 @@ const structuredData = [
   <StructuredData slot="head" schema={structuredData} />
 
   <!-- 个人介绍 -->
-  <section class="mx-auto max-w-6xl px-4 pt-10 pb-14 sm:px-6 sm:pt-16 sm:pb-20">
-    <div class="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
+  <section class="mx-auto max-w-6xl px-4 pt-8 pb-10 sm:px-6 sm:pt-12 sm:pb-14">
+    <div class="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
       <div class="lg:col-span-7">
         <p
           class="aw-hero-enter aw-hero-d1 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary dark:bg-primary/15"
@@ -93,31 +89,31 @@ const structuredData = [
           你好，我是{profile.name}
         </p>
         <h1
-          class="aw-hero-enter aw-hero-d2 mt-5 font-heading text-4xl leading-[1.2] font-bold tracking-tight text-heading sm:text-5xl"
+          class="aw-hero-enter aw-hero-d2 mt-4 font-heading text-3xl leading-[1.25] font-bold tracking-tight text-heading sm:text-4xl"
         >
           写代码，也写生活。<br />
           <span class="text-primary">把光与时间，留在这里。</span>
         </h1>
-        <p class="aw-hero-enter aw-hero-d3 mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">
+        <p class="aw-hero-enter aw-hero-d3 mt-4 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
           {profile.intro}
         </p>
 
-        <div class="aw-hero-enter aw-hero-d4 mt-8 flex flex-wrap items-center gap-3">
-          <a href={getBlogPermalink()} class="btn btn-primary px-6 py-3 text-base font-semibold">
-            <Icon name="tabler:book-2" class="mr-2 h-5 w-5" />
+        <div class="aw-hero-enter aw-hero-d4 mt-6 flex flex-wrap items-center gap-3">
+          <a href={getBlogPermalink()} class="btn btn-primary px-5 py-2.5 text-sm font-semibold">
+            <Icon name="tabler:book-2" class="mr-2 h-4.5 w-4.5" />
             阅读博客
           </a>
           {
             features.resume && (
-              <a href={getPermalink('/resume')} class="btn btn-secondary px-6 py-3 text-base">
-                <Icon name="tabler:file-text" class="mr-2 h-5 w-5" />
+              <a href={getPermalink('/resume')} class="btn btn-secondary px-5 py-2.5 text-sm">
+                <Icon name="tabler:file-text" class="mr-2 h-4.5 w-4.5" />
                 查看履历
               </a>
             )
           }
         </div>
 
-        <ul class="aw-hero-enter aw-hero-d5 mt-8 flex items-center gap-1">
+        <ul class="aw-hero-enter aw-hero-d5 mt-6 flex items-center gap-1">
           {
             profile.socials.map((social) => (
               <li>
@@ -144,7 +140,7 @@ const structuredData = [
         {
           collagePhotos.length >= 3 ? (
             <div class="aw-hero-enter aw-hero-d4">
-              <div class="relative">
+              <div>
                 <div class="grid aspect-[4/3] grid-cols-5 grid-rows-2 gap-3 sm:gap-4">
                   {collagePhotos.map((photo, index) => (
                     <a
@@ -178,14 +174,14 @@ const structuredData = [
                 </div>
                 <a
                   href={getPermalink('/gallery')}
-                  class="absolute -bottom-4 left-4 inline-flex items-center gap-2 rounded-full bg-page/95 px-4 py-2 text-sm font-medium text-heading shadow-lg ring-1 ring-black/5 backdrop-blur transition hover:text-primary dark:ring-white/10"
+                  class="mt-3 inline-flex items-center gap-2 rounded-full bg-page px-4 py-2 text-sm font-medium text-heading shadow-sm ring-1 ring-black/5 transition hover:text-primary dark:ring-white/10"
                 >
                   <Icon name="tabler:photo" class="h-4 w-4 text-primary" />
                   相册 · {allAlbums.length} 本 / {totalPhotos} 张
                 </a>
               </div>
               {footprintRegions.length > 0 && (
-                <div class="mt-9 flex flex-wrap items-center gap-2">
+                <div class="mt-4 flex flex-wrap items-center gap-2">
                   <span class="inline-flex items-center gap-1 text-xs font-semibold tracking-wide text-muted">
                     <Icon name="tabler:route" class="h-3.5 w-3.5 text-accent" />
                     足迹
@@ -211,31 +207,31 @@ const structuredData = [
     </div>
 
     <!-- 数字概览 -->
-    <dl class="mt-14 grid grid-cols-2 gap-6 border-t border-black/10 pt-8 dark:border-white/10 sm:grid-cols-4">
+    <dl class="mt-10 grid grid-cols-2 gap-6 border-t border-black/10 pt-6 dark:border-white/10 sm:grid-cols-4">
       <div>
         <dt class="text-sm text-muted">写下的文章</dt>
-        <dd class="mt-1 font-heading text-3xl font-bold text-heading">
+        <dd class="mt-1 font-heading text-2xl font-bold text-heading">
           <aw-count-up data-target={allPosts.length}>{allPosts.length}</aw-count-up>
-          <span class="text-base font-medium text-muted">篇</span>
+          <span class="text-sm font-medium text-muted">篇</span>
         </dd>
       </div>
       <div>
         <dt class="text-sm text-muted">整理的相册</dt>
-        <dd class="mt-1 font-heading text-3xl font-bold text-heading">
+        <dd class="mt-1 font-heading text-2xl font-bold text-heading">
           <aw-count-up data-target={allAlbums.length}>{allAlbums.length}</aw-count-up>
-          <span class="text-base font-medium text-muted">本</span>
+          <span class="text-sm font-medium text-muted">本</span>
         </dd>
       </div>
       <div>
         <dt class="text-sm text-muted">走过的目的地</dt>
-        <dd class="mt-1 font-heading text-3xl font-bold text-heading">
+        <dd class="mt-1 font-heading text-2xl font-bold text-heading">
           <aw-count-up data-target={regionCount}>{regionCount}</aw-count-up>
-          <span class="text-base font-medium text-muted">个</span>
+          <span class="text-sm font-medium text-muted">个</span>
         </dd>
       </div>
       <div>
         <dt class="text-sm text-muted">最近更新</dt>
-        <dd class="mt-1.5 font-heading text-xl font-semibold text-heading sm:text-2xl">
+        <dd class="mt-1.5 font-heading text-lg font-semibold text-heading sm:text-xl">
           {allPosts[0] ? getFormattedDate(allPosts[0].publishDate) : '—'}
         </dd>
       </div>
@@ -243,12 +239,12 @@ const structuredData = [
   </section>
 
   <!-- 最新文章 -->
-  <section class="border-t border-black/5 bg-black/[0.02] py-14 dark:border-white/10 dark:bg-white/[0.02] sm:py-20">
+  <section class="border-t border-black/5 bg-black/[0.02] py-10 dark:border-white/10 dark:bg-white/[0.02] sm:py-14">
     <div class="mx-auto max-w-6xl px-4 sm:px-6">
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p class="mb-2 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Writing</p>
-          <h2 class="font-heading text-3xl font-bold tracking-tight text-heading sm:text-4xl">最近写下的</h2>
+          <h2 class="font-heading text-xl font-bold tracking-tight text-heading sm:text-2xl">最近写下的</h2>
         </div>
         <a
           href={getBlogPermalink()}
@@ -261,7 +257,7 @@ const structuredData = [
 
       {
         latestPosts.length > 0 ? (
-          <div class="mt-8 grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+          <div class="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {latestPosts.map((post) => (
               <article class="group flex flex-col overflow-hidden rounded-2xl bg-page shadow-sm ring-1 ring-black/5 transition hover:shadow-lg dark:ring-white/10">
                 <a href={post.link} class="relative block aspect-[16/10] overflow-hidden bg-gray-100 dark:bg-slate-800">
@@ -283,7 +279,7 @@ const structuredData = [
                     {post.category && <span class="text-primary">{post.category.title}</span>}
                     {post.readingTime && <span>约 {post.readingTime} 分钟</span>}
                   </div>
-                  <h3 class="mt-2 font-heading text-xl font-bold leading-snug text-heading">
+                  <h3 class="mt-2 font-heading text-lg font-bold leading-snug text-heading">
                     <a href={post.link} class="transition hover:text-primary">
                       {post.title}
                     </a>
@@ -302,86 +298,11 @@ const structuredData = [
     </div>
   </section>
 
-  <!-- 相册预览 -->
-  <section class="py-14 sm:py-20">
-    <div class="mx-auto max-w-6xl px-4 sm:px-6">
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="mb-2 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Gallery</p>
-          <h2 class="font-heading text-3xl font-bold tracking-tight text-heading sm:text-4xl">镜头里的日常</h2>
-        </div>
-        <a
-          href={getPermalink('/gallery')}
-          class="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-        >
-          查看全部相册
-          <Icon name="tabler:arrow-right" class="h-4 w-4" />
-        </a>
-      </div>
-
-      {
-        previewAlbums.length > 0 ? (
-          <div class="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {previewAlbums.map((album) => (
-              <AlbumCard album={album} footprintCount={footprintByAlbum.get(album.id)} />
-            ))}
-          </div>
-        ) : (
-          <p class="mt-8 rounded-2xl border border-dashed border-black/10 p-8 text-muted dark:border-white/15">
-            还没有相册。在 <code>src/data/album/</code> 下新建一个 Markdown 文件，就能发布第一本相册。
-          </p>
-        )
-      }
-    </div>
-  </section>
-
-  <!-- 履历速览（features.resume 为 false 时隐藏） -->
-  {
-    features.resume && (
-      <section class="border-t border-black/5 bg-black/[0.02] py-14 dark:border-white/10 dark:bg-white/[0.02] sm:py-20">
-        <div class="mx-auto max-w-6xl px-4 sm:px-6">
-          <div class="grid gap-10 lg:grid-cols-12 lg:items-center">
-            <div class="lg:col-span-5">
-              <p class="mb-2 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Resume</p>
-              <h2 class="font-heading text-3xl font-bold tracking-tight text-heading sm:text-4xl">
-                关于工作，也关于我
-              </h2>
-              <p class="mt-4 leading-relaxed text-muted">{resume.summary[0]}</p>
-              <a href={getPermalink('/resume')} class="btn btn-primary mt-6 px-6 py-3 text-base font-semibold">
-                <Icon name="tabler:file-text" class="mr-2 h-5 w-5" />
-                查看完整履历
-              </a>
-            </div>
-
-            <div class="lg:col-span-7">
-              <ol class="relative ml-1.5 border-l border-black/10 dark:border-white/10">
-                {resume.experiences.slice(0, 3).map((job) => (
-                  <li class="relative pb-7 pl-6 last:pb-0">
-                    <span
-                      class="absolute top-1.5 -left-[5px] h-2.5 w-2.5 rounded-full bg-primary ring-4 ring-page"
-                      aria-hidden="true"
-                    />
-                    <p class="text-sm font-semibold text-primary">{job.period}</p>
-                    <h3 class="mt-1 text-lg font-bold text-heading">
-                      {job.role}
-                      <span class="font-medium text-muted"> · {job.company}</span>
-                    </h3>
-                    {job.summary && <p class="mt-1 text-sm text-muted">{job.summary}</p>}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
-        </div>
-      </section>
-    )
-  }
-
   <!-- 联系 -->
-  <section class="py-14 sm:py-20">
+  <section class="py-10 sm:py-14">
     <div class="mx-auto max-w-6xl px-4 sm:px-6">
       <div
-        class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-secondary to-accent px-6 py-10 text-white shadow-lg sm:px-12 sm:py-14"
+        class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-secondary to-accent px-6 py-8 text-white shadow-lg sm:px-10 sm:py-10"
       >
         <div class="aw-grain pointer-events-none absolute inset-0" aria-hidden="true"></div>
         <div
@@ -395,16 +316,18 @@ const structuredData = [
         />
         <div class="relative z-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
           <div>
-            <h2 class="font-heading text-2xl font-bold tracking-tight sm:text-3xl">
+            <h2 class="font-heading text-xl font-bold tracking-tight sm:text-2xl">
               想聊聊技术、摄影，或者只是打个招呼？
             </h2>
-            <p class="mt-2 max-w-xl text-white/85">欢迎给我写信，我通常会在看到后的第一时间回复。</p>
+            <p class="mt-2 max-w-xl text-sm text-white/85 sm:text-base">
+              欢迎给我写信，我通常会在看到后的第一时间回复。
+            </p>
           </div>
           <a
             href={`mailto:${profile.email}`}
-            class="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-6 py-3 text-base font-semibold text-primary shadow-sm transition hover:bg-white/90"
+            class="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-primary shadow-sm transition hover:bg-white/90"
           >
-            <Icon name="tabler:mail" class="h-5 w-5" />
+            <Icon name="tabler:mail" class="h-4.5 w-4.5" />
             {profile.email}
           </a>
         </div>

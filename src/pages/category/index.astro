@@ -24,11 +24,11 @@ const breadcrumbs = [
 <Layout metadata={metadata}>
   <Breadcrumbs bar items={breadcrumbs} />
 
-  <section class="mx-auto max-w-5xl px-4 pt-10 pb-16 sm:px-6 sm:pt-14">
+  <section class="mx-auto max-w-5xl px-4 pt-8 pb-12 sm:px-6 sm:pt-10">
     <header class="max-w-2xl">
       <p class="mb-3 text-sm font-semibold tracking-[0.22em] text-primary uppercase">Categories</p>
-      <h1 class="font-heading text-4xl font-bold tracking-tight text-heading sm:text-5xl">分类</h1>
-      <p class="mt-4 text-lg leading-relaxed text-muted">
+      <h1 class="font-heading text-2xl font-bold tracking-tight text-heading sm:text-3xl">分类</h1>
+      <p class="mt-3 text-base leading-relaxed text-muted">
         按主题把文章归了归类，一共 {categories.length} 个分类、{totalPosts} 篇文章。
       </p>
     </header>
@@ -47,7 +47,7 @@ const breadcrumbs = [
                 </span>
                 <span class="text-sm text-muted">{category.count} 篇</span>
               </div>
-              <h2 class="mt-4 font-heading text-xl font-bold text-heading transition group-hover:text-primary">
+              <h2 class="mt-4 font-heading text-lg font-bold text-heading transition group-hover:text-primary">
                 {category.title}
               </h2>
               <p class="mt-1 text-sm text-muted">最近更新于 {getFormattedDate(category.latestDate)}</p>
