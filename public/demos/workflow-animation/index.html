@@ -1,0 +1,1561 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DataAgent Workflow 状态转移动画</title>
+    <style>
+      :root {
+        --bg: #0b1220;
+        --panel: #111a2e;
+        --panel2: #16213a;
+        --border: #24304d;
+        --text: #e2e8f0;
+        --muted: #7c8db5;
+        --accent: #38bdf8;
+        --ok: #34d399;
+        --fail: #f87171;
+        --wait: #fbbf24;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 10px 18px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel);
+        flex-wrap: wrap;
+      }
+      header h1 {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      header h1 span {
+        color: var(--accent);
+      }
+      header .sub {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      select {
+        background: var(--panel2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 6px 10px;
+        font-size: 13px;
+        outline: none;
+        cursor: pointer;
+      }
+      #scenarioDesc {
+        font-size: 12px;
+        color: var(--muted);
+        flex: 1;
+        min-width: 200px;
+      }
+
+      main {
+        flex: 1;
+        display: flex;
+        min-height: 0;
+      }
+      #canvasWrap {
+        flex: 1;
+        position: relative;
+        min-width: 0;
+      }
+      svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      /* ---------- edges ---------- */
+      .edge {
+        fill: none;
+        stroke: #2c3a5c;
+        stroke-width: 1.6;
+        marker-end: url(#arrow);
+        transition: stroke 0.3s;
+      }
+      .edge.end-edge {
+        stroke-dasharray: 4 4;
+        opacity: 0;
+      }
+      .edge.end-edge.shown {
+        opacity: 0.35;
+      }
+      .edge.visited {
+        stroke: #5b7db8;
+        stroke-width: 2;
+        marker-end: url(#arrowVisited);
+        opacity: 1;
+      }
+      .edge.active {
+        stroke: var(--accent);
+        stroke-width: 2.6;
+        marker-end: url(#arrowActive);
+        stroke-dasharray: 9 6;
+        animation: dashflow 0.5s linear infinite;
+        opacity: 1;
+        filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.8));
+      }
+      .edge.active.fail {
+        stroke: var(--fail);
+        marker-end: url(#arrowFail);
+        filter: drop-shadow(0 0 4px rgba(248, 113, 113, 0.8));
+      }
+      .edge.active.wait {
+        stroke: var(--wait);
+        marker-end: url(#arrowWait);
+        filter: drop-shadow(0 0 4px rgba(251, 191, 36, 0.8));
+      }
+      @keyframes dashflow {
+        to {
+          stroke-dashoffset: -15;
+        }
+      }
+      .edge-label {
+        font-size: 10px;
+        fill: #64748b;
+        text-anchor: middle;
+        paint-order: stroke;
+        stroke: var(--bg);
+        stroke-width: 4px;
+        stroke-linejoin: round;
+        transition: fill 0.3s;
+        pointer-events: none;
+      }
+      .edge-label.visited {
+        fill: #93b4e8;
+      }
+      .edge-label.active {
+        fill: var(--accent);
+        font-weight: 600;
+      }
+      .edge-label.active.fail {
+        fill: var(--fail);
+      }
+      .edge-label.active.wait {
+        fill: var(--wait);
+      }
+      .edge-label.hidden {
+        opacity: 0;
+      }
+
+      /* ---------- nodes ---------- */
+      .node rect,
+      .node circle {
+        fill: var(--panel2);
+        stroke: #33456e;
+        stroke-width: 1.5;
+        transition: all 0.3s;
+      }
+      .node .name {
+        font-size: 13px;
+        font-weight: 600;
+        fill: #cbd5e1;
+        text-anchor: middle;
+      }
+      .node .const {
+        font-size: 8px;
+        fill: #5b6c92;
+        text-anchor: middle;
+        font-family: 'SF Mono', Menlo, monospace;
+      }
+      .node.visited rect,
+      .node.visited circle {
+        stroke: var(--nc);
+        fill: color-mix(in srgb, var(--nc) 14%, var(--panel2));
+      }
+      .node.visited .name {
+        fill: #f1f5f9;
+      }
+      .node.visited .const {
+        fill: var(--nc);
+        opacity: 0.8;
+      }
+      .node.active rect,
+      .node.active circle {
+        stroke: var(--nc);
+        stroke-width: 2.5;
+        fill: color-mix(in srgb, var(--nc) 26%, var(--panel2));
+        animation: pulse 1.2s ease-in-out infinite;
+      }
+      .node.active .name {
+        fill: #fff;
+      }
+      .node.active.fail rect {
+        stroke: var(--fail);
+        animation: pulseFail 1.2s ease-in-out infinite;
+      }
+      .node.active.wait rect {
+        stroke: var(--wait);
+        animation: pulseWait 1.2s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          filter: drop-shadow(0 0 3px var(--nc));
+        }
+        50% {
+          filter: drop-shadow(0 0 12px var(--nc));
+        }
+      }
+      @keyframes pulseFail {
+        0%,
+        100% {
+          filter: drop-shadow(0 0 3px var(--fail));
+        }
+        50% {
+          filter: drop-shadow(0 0 12px var(--fail));
+        }
+      }
+      @keyframes pulseWait {
+        0%,
+        100% {
+          filter: drop-shadow(0 0 3px var(--wait));
+        }
+        50% {
+          filter: drop-shadow(0 0 12px var(--wait));
+        }
+      }
+      .node .badge {
+        font-size: 9px;
+        font-weight: 700;
+        fill: #0b1220;
+        text-anchor: middle;
+      }
+      .node .badge-bg {
+        fill: var(--nc);
+      }
+      .node .status-dot {
+        font-size: 11px;
+        text-anchor: middle;
+      }
+
+      #legend {
+        position: absolute;
+        left: 14px;
+        bottom: 12px;
+        display: flex;
+        gap: 12px;
+        font-size: 11px;
+        color: var(--muted);
+        background: rgba(17, 26, 46, 0.85);
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        flex-wrap: wrap;
+      }
+      #legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        margin-right: 4px;
+        vertical-align: -1px;
+      }
+
+      /* ---------- sidebar ---------- */
+      aside {
+        width: 370px;
+        border-left: 1px solid var(--border);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      #stepCard {
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      #stepCard .row1 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      #stepNum {
+        font-size: 11px;
+        color: var(--muted);
+      }
+      #stepNode {
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .statusBadge {
+        font-size: 10px;
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-weight: 600;
+      }
+      .statusBadge.ok {
+        background: rgba(52, 211, 153, 0.15);
+        color: var(--ok);
+      }
+      .statusBadge.fail {
+        background: rgba(248, 113, 113, 0.15);
+        color: var(--fail);
+      }
+      .statusBadge.wait {
+        background: rgba(251, 191, 36, 0.15);
+        color: var(--wait);
+      }
+      #stepDecision {
+        font-size: 12px;
+        line-height: 1.6;
+        color: #a5c4ee;
+        margin-top: 4px;
+      }
+      #stepDecision b {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      #stepNote {
+        font-size: 11.5px;
+        color: var(--muted);
+        line-height: 1.5;
+        margin-top: 6px;
+      }
+
+      .panelTitle {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--muted);
+        letter-spacing: 1px;
+        padding: 8px 16px 4px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      #stateWrap {
+        flex: 1;
+        overflow-y: auto;
+        min-height: 60px;
+        border-bottom: 1px solid var(--border);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+      }
+      td {
+        padding: 4px 8px;
+        border-bottom: 1px solid #1a2540;
+        vertical-align: top;
+      }
+      td.k {
+        font-family: 'SF Mono', Menlo, monospace;
+        color: #8fb3e8;
+        white-space: nowrap;
+        max-width: 165px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 10px;
+      }
+      td.v {
+        color: #c9d6ec;
+        word-break: break-all;
+        font-family: 'SF Mono', Menlo, monospace;
+        font-size: 10px;
+      }
+      tr.changed td {
+        background: rgba(56, 189, 248, 0.1);
+      }
+      tr.changed td.k {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      tr.changed td.v::after {
+        content: ' ◀';
+        color: var(--accent);
+        font-size: 9px;
+      }
+
+      #timelineWrap {
+        height: 200px;
+        overflow-y: auto;
+        padding: 2px 8px 10px;
+      }
+      .tl-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+        color: var(--muted);
+      }
+      .tl-item:hover {
+        background: var(--panel2);
+      }
+      .tl-item .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #33456e;
+        flex-shrink: 0;
+      }
+      .tl-item.done {
+        color: #b6c5e0;
+      }
+      .tl-item.done .dot {
+        background: var(--ok);
+      }
+      .tl-item.done.fail .dot {
+        background: var(--fail);
+      }
+      .tl-item.done.wait .dot {
+        background: var(--wait);
+      }
+      .tl-item.current {
+        background: rgba(56, 189, 248, 0.12);
+        color: #fff;
+        font-weight: 600;
+      }
+      .tl-item.current .dot {
+        background: var(--accent);
+        box-shadow: 0 0 6px var(--accent);
+      }
+      .tl-item .idx {
+        font-size: 10px;
+        width: 20px;
+        color: #556;
+      }
+      .tl-item .dec {
+        margin-left: auto;
+        font-size: 10px;
+        color: #5b6c92;
+        max-width: 130px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* ---------- controls ---------- */
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 18px;
+        border-top: 1px solid var(--border);
+        background: var(--panel);
+      }
+      button {
+        background: var(--panel2);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-size: 13px;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      button:hover:not(:disabled) {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+      button.primary {
+        background: var(--accent);
+        color: #06263a;
+        border-color: var(--accent);
+        font-weight: 700;
+        min-width: 96px;
+      }
+      button.primary:hover:not(:disabled) {
+        background: #7dd3fc;
+        color: #06263a;
+      }
+      #progressWrap {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      #progressBar {
+        flex: 1;
+        height: 6px;
+        background: var(--panel2);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      #progressFill {
+        height: 100%;
+        width: 0;
+        background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+        border-radius: 3px;
+        transition: width 0.3s;
+      }
+      #progressText {
+        font-size: 12px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .kbd {
+        font-size: 10px;
+        color: #556a95;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 1px 5px;
+      }
+      a.back {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 12px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 5px 10px;
+        white-space: nowrap;
+      }
+      a.back:hover {
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+
+      /* ---------- scrollbars ---------- */
+      #canvasWrap,
+      #stateWrap,
+      #timelineWrap {
+        scrollbar-width: thin;
+        scrollbar-color: var(--border) var(--panel);
+      }
+      #canvasWrap::-webkit-scrollbar,
+      #stateWrap::-webkit-scrollbar,
+      #timelineWrap::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      #canvasWrap::-webkit-scrollbar-track,
+      #stateWrap::-webkit-scrollbar-track,
+      #timelineWrap::-webkit-scrollbar-track {
+        background: var(--panel);
+      }
+      #canvasWrap::-webkit-scrollbar-thumb,
+      #stateWrap::-webkit-scrollbar-thumb,
+      #timelineWrap::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 4px;
+      }
+      #canvasWrap::-webkit-scrollbar-thumb:hover,
+      #stateWrap::-webkit-scrollbar-thumb:hover,
+      #timelineWrap::-webkit-scrollbar-thumb:hover {
+        background: #33456e;
+      }
+
+      /* ---------- narrow screens ---------- */
+      @media (max-width: 860px) {
+        body {
+          height: auto;
+          min-height: 100vh;
+          overflow: auto;
+        }
+        main {
+          flex-direction: column;
+        }
+        /* 画布改为横向平移查看，保证节点文字可读 */
+        #canvasWrap {
+          flex: none;
+          overflow-x: auto;
+          overflow-y: hidden;
+        }
+        #canvasWrap svg {
+          width: 980px;
+          height: 569px;
+        }
+        aside {
+          width: auto;
+          border-left: none;
+          border-top: 1px solid var(--border);
+        }
+        #stateWrap {
+          flex: none;
+          max-height: 260px;
+        }
+        footer {
+          position: sticky;
+          bottom: 0;
+          z-index: 10;
+          flex-wrap: wrap;
+          gap: 8px;
+          padding: 10px 12px;
+        }
+        footer .kbd {
+          display: none;
+        }
+        #progressWrap {
+          flex: 1 1 100%;
+        }
+        button {
+          padding: 8px 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="back" href="../../">← 返回博客</a>
+      <h1>DataAgent <span>Workflow</span> 状态转移演示</h1>
+      <span class="sub">spring-ai-alibaba-graph-core · StateGraph (mock 数据)</span>
+      <select id="scenarioSelect"></select>
+      <div id="scenarioDesc"></div>
+    </header>
+
+    <main>
+      <div id="canvasWrap">
+        <svg id="graph" viewBox="0 0 1240 720" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <marker
+              id="arrow"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 9 5 L 0 9 z" fill="#2c3a5c" />
+            </marker>
+            <marker
+              id="arrowVisited"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 9 5 L 0 9 z" fill="#5b7db8" />
+            </marker>
+            <marker
+              id="arrowActive"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="8"
+              markerHeight="8"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 9 5 L 0 9 z" fill="#38bdf8" />
+            </marker>
+            <marker
+              id="arrowFail"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="8"
+              markerHeight="8"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 9 5 L 0 9 z" fill="#f87171" />
+            </marker>
+            <marker
+              id="arrowWait"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="8"
+              markerHeight="8"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1 L 9 5 L 0 9 z" fill="#fbbf24" />
+            </marker>
+          </defs>
+          <g id="edgesG"></g>
+          <g id="labelsG"></g>
+          <g id="nodesG"></g>
+        </svg>
+        <div id="legend">
+          <span><i style="background: #3b82f6"></i>前置理解</span>
+          <span><i style="background: #8b5cf6"></i>计划编排</span>
+          <span><i style="background: #ec4899"></i>人工审核</span>
+          <span><i style="background: #10b981"></i>SQL 链路</span>
+          <span><i style="background: #f59e0b"></i>Python 链路</span>
+          <span><i style="background: #14b8a6"></i>报告输出</span>
+          <span style="color: #5b6c92">虚线 = 提前终止 → END</span>
+        </div>
+      </div>
+
+      <aside>
+        <div id="stepCard">
+          <div class="row1">
+            <span id="stepNum"></span>
+            <span id="stepNode"></span>
+            <span id="stepStatus" class="statusBadge ok"></span>
+          </div>
+          <div id="stepDecision"></div>
+          <div id="stepNote"></div>
+        </div>
+        <div class="panelTitle"><span>OVERALLSTATE（累积状态，高亮 = 本步写入）</span></div>
+        <div id="stateWrap"><table id="stateTable"></table></div>
+        <div class="panelTitle"><span>执行轨迹（点击跳转）</span></div>
+        <div id="timelineWrap"></div>
+      </aside>
+    </main>
+
+    <footer>
+      <button id="btnReset" title="重置 (R)">⏮ 重置</button>
+      <button id="btnPrev" title="上一步 (←)">◀ 上一步</button>
+      <button id="btnPlay" class="primary" title="自动播放 (空格)">▶ 播放</button>
+      <button id="btnNext" title="下一步 (→)">下一步 ▶</button>
+      <select id="speedSelect" title="播放速度">
+        <option value="2400">0.5×</option>
+        <option value="1400" selected>1×</option>
+        <option value="700">2×</option>
+        <option value="350">4×</option>
+      </select>
+      <div id="progressWrap">
+        <div id="progressBar"><div id="progressFill"></div></div>
+        <span id="progressText"></span>
+      </div>
+      <span class="kbd">←</span><span class="kbd">→</span><span class="kbd">空格</span>
+    </footer>
+
+    <script>
+      /* ================= 图结构（对应 DataAgentConfiguration#nl2sqlGraph） ================= */
+      const GROUPS = {
+        entry: '#94a3b8',
+        pre: '#3b82f6',
+        plan: '#8b5cf6',
+        human: '#ec4899',
+        sql: '#10b981',
+        python: '#f59e0b',
+        report: '#14b8a6',
+      };
+
+      const NODES = {
+        START: { x: 80, y: 64, label: '开始', c: 'START', g: 'entry', round: true },
+        INTENT_RECOGNITION_NODE: { x: 270, y: 64, label: '意图识别', c: 'INTENT_RECOGNITION', g: 'pre' },
+        EVIDENCE_RECALL_NODE: { x: 470, y: 64, label: '证据召回', c: 'EVIDENCE_RECALL', g: 'pre' },
+        QUERY_ENHANCE_NODE: { x: 670, y: 64, label: '查询增强', c: 'QUERY_ENHANCE', g: 'pre' },
+        SCHEMA_RECALL_NODE: { x: 870, y: 64, label: 'Schema 召回', c: 'SCHEMA_RECALL', g: 'pre' },
+        TABLE_RELATION_NODE: { x: 1070, y: 64, label: '表关系构建', c: 'TABLE_RELATION', g: 'pre' },
+        FEASIBILITY_ASSESSMENT_NODE: { x: 1070, y: 190, label: '可行性评估', c: 'FEASIBILITY_ASSESSMENT', g: 'pre' },
+        PLANNER_NODE: { x: 870, y: 190, label: '计划生成', c: 'PLANNER', g: 'plan' },
+        PLAN_EXECUTOR_NODE: { x: 640, y: 190, label: '计划执行调度', c: 'PLAN_EXECUTOR', g: 'plan' },
+        HUMAN_FEEDBACK_NODE: { x: 400, y: 190, label: '人工审核', c: 'HUMAN_FEEDBACK', g: 'human' },
+        SQL_GENERATE_NODE: { x: 400, y: 330, label: 'SQL 生成', c: 'SQL_GENERATE', g: 'sql' },
+        SEMANTIC_CONSISTENCY_NODE: { x: 640, y: 330, label: '语义一致性校验', c: 'SEMANTIC_CONSISTENCY', g: 'sql' },
+        SQL_EXECUTE_NODE: { x: 870, y: 330, label: 'SQL 执行', c: 'SQL_EXECUTE', g: 'sql' },
+        PYTHON_GENERATE_NODE: { x: 170, y: 470, label: 'Python 生成', c: 'PYTHON_GENERATE', g: 'python' },
+        PYTHON_EXECUTE_NODE: { x: 400, y: 470, label: 'Python 执行', c: 'PYTHON_EXECUTE', g: 'python' },
+        PYTHON_ANALYZE_NODE: { x: 740, y: 470, label: 'Python 结果分析', c: 'PYTHON_ANALYZE', g: 'python' },
+        REPORT_GENERATOR_NODE: { x: 870, y: 600, label: '报告生成', c: 'REPORT_GENERATOR', g: 'report' },
+        END: { x: 1070, y: 600, label: '结束', c: 'END', g: 'entry', round: true },
+      };
+
+      const EDGES = [
+        { id: 'start', d: 'M 104,64 L 191,64' },
+        { id: 'intent_evidence', d: 'M 345,64 L 391,64', label: '数据分析', lx: 368, ly: 50 },
+        { id: 'evidence_query', d: 'M 545,64 L 591,64' },
+        { id: 'query_schema', d: 'M 745,64 L 791,64' },
+        { id: 'schema_table', d: 'M 945,64 L 991,64' },
+        { id: 'table_feas', d: 'M 1070,87 L 1070,163' },
+        { id: 'table_retry', d: 'M 1040,41 C 1035,4 1105,4 1100,41', label: '重试', lx: 1070, ly: 14 },
+        { id: 'feas_planner', d: 'M 995,190 L 949,190', label: '数据分析类', lx: 970, ly: 158 },
+        { id: 'planner_exec', d: 'M 795,190 L 719,190' },
+        { id: 'exec_planner', d: 'M 660,167 C 700,128 830,128 855,167', label: '计划修复', lx: 757, ly: 142 },
+        { id: 'exec_human', d: 'M 565,190 L 479,190', label: '需审核', lx: 522, ly: 176 },
+        { id: 'human_exec', d: 'M 420,213 C 460,256 600,256 625,213', label: '批准', lx: 522, ly: 250 },
+        { id: 'human_planner', d: 'M 415,167 C 460,100 820,100 858,167', label: '拒绝→重新规划', lx: 560, ly: 110 },
+        {
+          id: 'human_wait',
+          d: 'M 325,178 C 282,168 282,212 325,202',
+          label: '等待反馈',
+          lx: 278,
+          ly: 190,
+          anchor: 'end',
+        },
+        { id: 'exec_sqlgen', d: 'M 610,213 C 540,258 450,262 408,303', label: 'SQL 步骤', lx: 468, ly: 272 },
+        { id: 'sqlgen_semantic', d: 'M 475,330 L 561,330', label: '生成成功', lx: 518, ly: 316 },
+        { id: 'semantic_exec', d: 'M 715,330 L 791,330', label: '一致', lx: 753, ly: 316 },
+        { id: 'semantic_sqlgen', d: 'M 620,353 C 590,392 440,392 412,353', label: '不一致', lx: 516, ly: 386 },
+        {
+          id: 'sqlexec_sqlgen',
+          d: 'M 850,353 C 800,436 460,436 418,353',
+          label: '执行失败→重新生成',
+          lx: 634,
+          ly: 424,
+        },
+        { id: 'sqlexec_exec', d: 'M 850,307 C 810,262 720,240 672,213', label: '执行成功', lx: 790, ly: 250 },
+        {
+          id: 'sqlgen_retry',
+          d: 'M 325,318 C 282,308 282,352 325,342',
+          label: '重试',
+          lx: 278,
+          ly: 330,
+          anchor: 'end',
+        },
+        { id: 'exec_pygen', d: 'M 565,200 C 340,222 170,290 170,443', label: 'Python 步骤', lx: 250, ly: 280 },
+        { id: 'pygen_pyexec', d: 'M 245,470 L 321,470' },
+        { id: 'pyexec_analyze', d: 'M 475,470 L 661,470', label: '成功', lx: 568, ly: 456 },
+        { id: 'pyexec_pygen', d: 'M 380,493 C 350,540 200,540 182,493', label: '失败重试', lx: 281, ly: 534 },
+        {
+          id: 'analyze_exec',
+          d: 'M 748,447 C 780,330 730,255 668,213',
+          label: '结果回填',
+          lx: 786,
+          ly: 296,
+          anchor: 'start',
+        },
+        {
+          id: 'exec_report',
+          d: 'M 700,213 C 1020,300 1020,480 902,573',
+          label: '计划全部完成',
+          lx: 996,
+          ly: 424,
+          anchor: 'start',
+        },
+        { id: 'report_end', d: 'M 945,600 L 1040,600' },
+        /* 提前终止边：仅当场景用到时才显示 */
+        {
+          id: 'intent_end',
+          d: 'M 270,87 C 180,680 600,680 1042,606',
+          end: true,
+          label: '闲聊 / 无关指令',
+          lx: 206,
+          ly: 240,
+          anchor: 'end',
+        },
+        { id: 'query_end', d: 'M 670,87 C 700,520 900,560 1048,585', end: true },
+        { id: 'schema_end', d: 'M 880,87 C 920,400 980,520 1052,578', end: true },
+        { id: 'table_end', d: 'M 1120,87 C 1170,300 1140,500 1086,574', end: true },
+        { id: 'feas_end', d: 'M 1145,200 C 1210,360 1160,520 1090,576', end: true },
+        { id: 'exec_end', d: 'M 715,196 C 1190,240 1210,470 1092,580', end: true },
+        { id: 'human_end', d: 'M 390,213 C 380,660 700,660 1044,610', end: true },
+        { id: 'sqlgen_end', d: 'M 405,353 C 430,610 750,630 1046,608', end: true },
+        { id: 'pyexec_end', d: 'M 430,493 C 520,620 850,630 1048,612', end: true },
+      ];
+
+      /* ================= 场景（mock 状态序列，字段名与 Constant.java 一致） ================= */
+      const SQL_OK =
+        'SELECT c.name, SUM(oi.amount) AS total FROM order_item oi JOIN orders o ON oi.order_id=o.id JOIN category c ON c.id=o.category_id WHERE o.created_at>=NOW()-INTERVAL 30 DAY GROUP BY c.name';
+      const SQL_BAD =
+        'SELECT c.name, SUM(o.amount) FROM orders o JOIN category c ON c.id=o.category_id GROUP BY c.name';
+      const ROWS = '[{"name":"数码","total":82340},{"name":"服饰","total":51200},{"name":"食品","total":33890}]';
+
+      function prelude(planText, firstExecNode, extraStartState) {
+        return [
+          {
+            node: 'START',
+            edge: null,
+            status: 'ok',
+            decision: '用户输入进入 <b>StateGraph</b>，KeyStrategy 全部为 REPLACE',
+            note: '入口状态：用户问题、Agent ID、多轮上下文',
+            state: Object.assign(
+              { INPUT_KEY: '"统计近30天每个类别的销售额"', AGENT_ID: '1', MULTI_TURN_CONTEXT: '[]' },
+              extraStartState || {}
+            ),
+          },
+          {
+            node: 'INTENT_RECOGNITION_NODE',
+            edge: 'start',
+            status: 'ok',
+            decision:
+              'IntentRecognitionDispatcher：分类=《数据分析》→ <b>EVIDENCE_RECALL_NODE</b>（若为《闲聊或无关指令》则直接 END）',
+            note: 'LLM 判断用户意图是否为数据分析请求',
+            state: { INTENT_RECOGNITION_NODE_OUTPUT: '{classification:"《数据分析》"}' },
+          },
+          {
+            node: 'EVIDENCE_RECALL_NODE',
+            edge: 'intent_evidence',
+            status: 'ok',
+            decision: '固定边 → <b>QUERY_ENHANCE_NODE</b>',
+            note: '从向量库召回业务证据（同义词、指标口径）',
+            state: { EVIDENCE: '"销售额=order_item.amount 求和；类别=category.name"' },
+          },
+          {
+            node: 'QUERY_ENHANCE_NODE',
+            edge: 'evidence_query',
+            status: 'ok',
+            decision: 'QueryEnhanceDispatcher：canonicalQuery / expandedQueries 非空 → <b>SCHEMA_RECALL_NODE</b>',
+            note: '结合多轮上下文与证据改写、扩展查询',
+            state: {
+              QUERY_ENHANCE_NODE_OUTPUT:
+                '{canonicalQuery:"近30天各类别销售额", expandedQueries:["按品类统计销售金额"]}',
+            },
+          },
+          {
+            node: 'SCHEMA_RECALL_NODE',
+            edge: 'query_schema',
+            status: 'ok',
+            decision: 'SchemaRecallDispatcher：召回到表文档 → <b>TABLE_RELATION_NODE</b>（空则 END）',
+            note: '向量检索相关表 / 字段文档',
+            state: {
+              TABLE_DOCUMENTS_FOR_SCHEMA_OUTPUT: '[orders, order_item, category]',
+              COLUMN_DOCUMENTS__FOR_SCHEMA_OUTPUT: '[amount, created_at, category_id, name]',
+            },
+          },
+          {
+            node: 'TABLE_RELATION_NODE',
+            edge: 'schema_table',
+            status: 'ok',
+            decision:
+              'TableRelationDispatcher：TABLE_RELATION_OUTPUT 存在 → <b>FEASIBILITY_ASSESSMENT_NODE</b>（可重试错误则自环）',
+            note: 'LLM 推断表间 JOIN 关系，识别数据库方言',
+            state: {
+              TABLE_RELATION_OUTPUT: 'orders ⋈ order_item ⋈ category',
+              DB_DIALECT_TYPE: 'mysql',
+              TABLE_RELATION_RETRY_COUNT: '0',
+            },
+          },
+          {
+            node: 'FEASIBILITY_ASSESSMENT_NODE',
+            edge: 'table_feas',
+            status: 'ok',
+            decision:
+              'FeasibilityAssessmentDispatcher：requirementType=DATA_ANALYSIS → <b>PLANNER_NODE</b>（否则 END）',
+            note: '评估现有 schema 能否满足需求',
+            state: { FEASIBILITY_ASSESSMENT_NODE_OUTPUT: '{requirementType:"DATA_ANALYSIS"}' },
+          },
+          {
+            node: 'PLANNER_NODE',
+            edge: 'feas_planner',
+            status: 'ok',
+            decision: '固定边 → <b>PLAN_EXECUTOR_NODE</b>（先校验再执行）',
+            note: 'LLM 生成执行计划',
+            state: { PLANNER_NODE_OUTPUT: planText, PLAN_CURRENT_STEP: '0' },
+          },
+          {
+            node: 'PLAN_EXECUTOR_NODE',
+            edge: 'planner_exec',
+            status: 'ok',
+            decision: 'PlanExecutorDispatcher：计划校验 PASSED，执行第 1 步 → <b>' + firstExecNode + '</b>',
+            note: '调度中枢：校验计划、推进步骤、决定下一个执行节点',
+            state: { PLAN_VALIDATION_STATUS: 'PASSED', PLAN_NEXT_NODE: firstExecNode },
+          },
+        ];
+      }
+
+      const sqlChain = (genCount, sql, edgeIn) => [
+        {
+          node: 'SQL_GENERATE_NODE',
+          edge: edgeIn,
+          status: 'ok',
+          decision: 'SqlGenerateDispatcher：生成成功 → <b>SEMANTIC_CONSISTENCY_NODE</b>（失败且未超限则自环重试）',
+          note: '基于 schema + 语义模型生成 SQL',
+          state: { SQL_GENERATE_OUTPUT: sql, SQL_GENERATE_COUNT: String(genCount) },
+        },
+        {
+          node: 'SEMANTIC_CONSISTENCY_NODE',
+          edge: 'sqlgen_semantic',
+          status: 'ok',
+          decision: 'SemanticConsistenceDispatcher：校验通过 → <b>SQL_EXECUTE_NODE</b>',
+          note: '校验 SQL 是否忠实表达用户问题（字段、聚合、过滤条件）',
+          state: { SEMANTIC_CONSISTENCY_NODE_OUTPUT: 'true' },
+        },
+        {
+          node: 'SQL_EXECUTE_NODE',
+          edge: 'semantic_exec',
+          status: 'ok',
+          decision: 'SQLExecutorDispatcher：执行成功 → <b>PLAN_EXECUTOR_NODE</b>',
+          note: '在业务库执行 SQL，结果写入状态',
+          state: {
+            SQL_EXECUTE_NODE_OUTPUT: ROWS,
+            SQL_RESULT_LIST_MEMORY: '[step1: 3 rows]',
+            SQL_REGENERATE_REASON: '{sqlExecuteFail:false}',
+          },
+        },
+      ];
+
+      const finishing = (stepNo) => [
+        {
+          node: 'PLAN_EXECUTOR_NODE',
+          edge: 'sqlexec_exec',
+          status: 'ok',
+          decision: 'PlanExecutorDispatcher：SQL 步骤完成，进入下一步 → <b>REPORT_GENERATOR_NODE</b>',
+          note: '推进 PLAN_CURRENT_STEP',
+          state: { PLAN_CURRENT_STEP: String(stepNo), PLAN_NEXT_NODE: 'REPORT_GENERATOR_NODE' },
+        },
+        {
+          node: 'REPORT_GENERATOR_NODE',
+          edge: 'exec_report',
+          status: 'ok',
+          decision: '固定边 → <b>END</b>',
+          note: 'LLM 汇总所有步骤结果生成最终回答',
+          state: { RESULT: '各类别销售额汇总完成', FINAL_ANSWER: '"近30天数码类销售额最高（82,340），其次为服饰…"' },
+        },
+        {
+          node: 'END',
+          edge: 'report_end',
+          status: 'ok',
+          decision: '流程结束，checkpoint 已保存最终状态',
+          note: 'MemorySaver / MysqlSaver 持久化每步快照',
+          state: {},
+        },
+      ];
+
+      const SCENARIOS = [
+        {
+          id: 'happy',
+          name: '① 标准 NL2SQL 主链路',
+          desc: '最常见路径：意图识别 → 召回增强 → 规划 → 生成并执行 SQL → 报告。',
+          steps: [
+            ...prelude('{steps:[SQL_EXECUTE, REPORT]}', 'SQL_GENERATE_NODE'),
+            ...sqlChain(1, SQL_OK, 'exec_sqlgen'),
+            ...finishing(1),
+          ],
+        },
+        {
+          id: 'sqlretry',
+          name: '② SQL 双重校验重试',
+          desc: '语义一致性校验不通过 → 重新生成；执行报错 → 再次重新生成，展示两条重试环。',
+          steps: [
+            ...prelude('{steps:[SQL_EXECUTE, REPORT]}', 'SQL_GENERATE_NODE'),
+            {
+              node: 'SQL_GENERATE_NODE',
+              edge: 'exec_sqlgen',
+              status: 'ok',
+              decision: 'SqlGenerateDispatcher：生成成功 → <b>SEMANTIC_CONSISTENCY_NODE</b>',
+              note: '第一次生成：误用了 orders.amount 字段',
+              state: { SQL_GENERATE_OUTPUT: SQL_BAD, SQL_GENERATE_COUNT: '1' },
+            },
+            {
+              node: 'SEMANTIC_CONSISTENCY_NODE',
+              edge: 'sqlgen_semantic',
+              status: 'fail',
+              decision:
+                'SemanticConsistenceDispatcher：校验<b>不通过</b>（金额字段应为 order_item.amount）→ <b>SQL_GENERATE_NODE</b>',
+              note: '语义校验拦截了字段错误，未执行 SQL',
+              state: { SEMANTIC_CONSISTENCY_NODE_OUTPUT: 'false' },
+            },
+            {
+              node: 'SQL_GENERATE_NODE',
+              edge: 'semantic_sqlgen',
+              status: 'ok',
+              decision: 'SqlGenerateDispatcher：重新生成成功 → <b>SEMANTIC_CONSISTENCY_NODE</b>',
+              note: '携带不一致原因重新生成',
+              state: { SQL_GENERATE_OUTPUT: SQL_OK, SQL_GENERATE_COUNT: '2' },
+            },
+            {
+              node: 'SEMANTIC_CONSISTENCY_NODE',
+              edge: 'sqlgen_semantic',
+              status: 'ok',
+              decision: 'SemanticConsistenceDispatcher：校验通过 → <b>SQL_EXECUTE_NODE</b>',
+              note: '第二次校验通过',
+              state: { SEMANTIC_CONSISTENCY_NODE_OUTPUT: 'true' },
+            },
+            {
+              node: 'SQL_EXECUTE_NODE',
+              edge: 'semantic_exec',
+              status: 'fail',
+              decision: 'SQLExecutorDispatcher：sqlExecuteFail=true → <b>SQL_GENERATE_NODE</b>',
+              note: '执行报错：Unknown column o.created_at（实际列名为 create_time）',
+              state: {
+                SQL_REGENERATE_REASON: '{sqlExecuteFail:true, reason:"Unknown column o.created_at"}',
+                SQL_EXECUTE_NODE_OUTPUT: 'ERROR',
+              },
+            },
+            {
+              node: 'SQL_GENERATE_NODE',
+              edge: 'sqlexec_sqlgen',
+              status: 'ok',
+              decision: 'SqlGenerateDispatcher：携带执行错误重新生成 → <b>SEMANTIC_CONSISTENCY_NODE</b>',
+              note: '第三次生成，修正列名',
+              state: { SQL_GENERATE_OUTPUT: SQL_OK.replace('created_at', 'create_time'), SQL_GENERATE_COUNT: '3' },
+            },
+            {
+              node: 'SEMANTIC_CONSISTENCY_NODE',
+              edge: 'sqlgen_semantic',
+              status: 'ok',
+              decision: 'SemanticConsistenceDispatcher：校验通过 → <b>SQL_EXECUTE_NODE</b>',
+              note: '',
+              state: { SEMANTIC_CONSISTENCY_NODE_OUTPUT: 'true' },
+            },
+            {
+              node: 'SQL_EXECUTE_NODE',
+              edge: 'semantic_exec',
+              status: 'ok',
+              decision: 'SQLExecutorDispatcher：执行成功 → <b>PLAN_EXECUTOR_NODE</b>',
+              note: '返回 3 行结果',
+              state: {
+                SQL_EXECUTE_NODE_OUTPUT: ROWS,
+                SQL_RESULT_LIST_MEMORY: '[step1: 3 rows]',
+                SQL_REGENERATE_REASON: '{sqlExecuteFail:false}',
+              },
+            },
+            ...finishing(1),
+          ],
+        },
+        {
+          id: 'python',
+          name: '③ Python 分析分支（含执行重试）',
+          desc: '计划含 Python 步骤：SQL 取数 → 生成代码 → 执行失败重试 → 结果分析 → 回填调度器。',
+          steps: [
+            ...prelude('{steps:[SQL_EXECUTE, PYTHON_ANALYSIS, REPORT]}', 'SQL_GENERATE_NODE'),
+            ...sqlChain(1, SQL_OK, 'exec_sqlgen'),
+            {
+              node: 'PLAN_EXECUTOR_NODE',
+              edge: 'sqlexec_exec',
+              status: 'ok',
+              decision: 'PlanExecutorDispatcher：第 1 步完成，第 2 步为 Python → <b>PYTHON_GENERATE_NODE</b>',
+              note: '需要计算环比增长率，SQL 难以表达，交给 Python',
+              state: { PLAN_CURRENT_STEP: '1', PLAN_NEXT_NODE: 'PYTHON_GENERATE_NODE' },
+            },
+            {
+              node: 'PYTHON_GENERATE_NODE',
+              edge: 'exec_pygen',
+              status: 'ok',
+              decision: '固定边 → <b>PYTHON_EXECUTE_NODE</b>',
+              note: 'LLM 基于 SQL 结果生成 pandas 代码',
+              state: { PYTHON_GENERATE_NODE_OUTPUT: 'df.groupby("name")["total"].sum() …', PYTHON_TRIES_COUNT: '1' },
+            },
+            {
+              node: 'PYTHON_EXECUTE_NODE',
+              edge: 'pygen_pyexec',
+              status: 'fail',
+              decision:
+                'PythonExecutorDispatcher：失败且 tries &lt; maxTries → <b>PYTHON_GENERATE_NODE</b>（超限则 END，降级模式直接 ANALYZE）',
+              note: '沙箱执行报错：KeyError: total',
+              state: { PYTHON_IS_SUCCESS: 'false', PYTHON_EXECUTE_NODE_OUTPUT: 'KeyError: "total"' },
+            },
+            {
+              node: 'PYTHON_GENERATE_NODE',
+              edge: 'pyexec_pygen',
+              status: 'ok',
+              decision: '固定边 → <b>PYTHON_EXECUTE_NODE</b>',
+              note: '携带报错信息重新生成代码',
+              state: {
+                PYTHON_GENERATE_NODE_OUTPUT: 'df.rename(columns={"total":"amount"}) …',
+                PYTHON_TRIES_COUNT: '2',
+              },
+            },
+            {
+              node: 'PYTHON_EXECUTE_NODE',
+              edge: 'pygen_pyexec',
+              status: 'ok',
+              decision: 'PythonExecutorDispatcher：执行成功 → <b>PYTHON_ANALYZE_NODE</b>',
+              note: '沙箱执行通过',
+              state: { PYTHON_IS_SUCCESS: 'true', PYTHON_EXECUTE_NODE_OUTPUT: '{growth: 0.12, top: "数码"}' },
+            },
+            {
+              node: 'PYTHON_ANALYZE_NODE',
+              edge: 'pyexec_analyze',
+              status: 'ok',
+              decision: '固定边 → <b>PLAN_EXECUTOR_NODE</b>',
+              note: 'LLM 解读代码输出，生成分析结论',
+              state: { PYTHON_ANALYSIS_NODE_OUTPUT: '"数码类环比增长12%，为增长最快品类"' },
+            },
+            {
+              node: 'PLAN_EXECUTOR_NODE',
+              edge: 'analyze_exec',
+              status: 'ok',
+              decision: 'PlanExecutorDispatcher：第 2 步完成 → <b>REPORT_GENERATOR_NODE</b>',
+              note: '',
+              state: { PLAN_CURRENT_STEP: '2', PLAN_NEXT_NODE: 'REPORT_GENERATOR_NODE' },
+            },
+            {
+              node: 'REPORT_GENERATOR_NODE',
+              edge: 'exec_report',
+              status: 'ok',
+              decision: '固定边 → <b>END</b>',
+              note: '综合 SQL 数据与 Python 结论生成报告',
+              state: { RESULT: '销售额 + 增长率分析完成', FINAL_ANSWER: '"近30天数码类销售额最高且环比增长12%…"' },
+            },
+            { node: 'END', edge: 'report_end', status: 'ok', decision: '流程结束', note: '', state: {} },
+          ],
+        },
+        {
+          id: 'human',
+          name: '④ 人工审核（拒绝→重规划→批准）',
+          desc: 'HUMAN_REVIEW_ENABLED=true：interruptBefore 暂停等待反馈，先拒绝触发重规划，再批准继续执行。',
+          steps: [
+            ...prelude('{steps:[SQL_EXECUTE, REPORT]}', 'HUMAN_FEEDBACK_NODE', { HUMAN_REVIEW_ENABLED: 'true' }),
+            {
+              node: 'HUMAN_FEEDBACK_NODE',
+              edge: 'exec_human',
+              status: 'wait',
+              decision: 'CompileConfig.<b>interruptBefore(HUMAN_FEEDBACK_NODE)</b>：图在此中断，等待人工输入',
+              note: '前端弹出计划确认框；checkpoint 保存中断现场',
+              state: { HUMAN_FEEDBACK_DATA: 'null', PLAN_NEXT_NODE: 'WAIT_FOR_FEEDBACK' },
+            },
+            {
+              node: 'HUMAN_FEEDBACK_NODE',
+              edge: 'human_wait',
+              status: 'wait',
+              decision: 'HumanFeedbackDispatcher：nextNode=WAIT_FOR_FEEDBACK → <b>自环</b>，继续等待',
+              note: '用户尚未提交反馈',
+              state: {},
+            },
+            {
+              node: 'HUMAN_FEEDBACK_NODE',
+              edge: 'human_wait',
+              status: 'fail',
+              decision: 'HumanFeedbackDispatcher：approved=false → <b>PLANNER_NODE</b> 重新规划',
+              note: '用户拒绝：要求补充毛利率指标',
+              state: { HUMAN_FEEDBACK_DATA: '{approved:false, comment:"补充毛利率指标"}' },
+            },
+            {
+              node: 'PLANNER_NODE',
+              edge: 'human_planner',
+              status: 'ok',
+              decision: '固定边 → <b>PLAN_EXECUTOR_NODE</b>',
+              note: '根据反馈修订计划',
+              state: { PLANNER_NODE_OUTPUT: '{steps:[SQL_EXECUTE(含毛利率), REPORT]}', PLAN_REPAIR_COUNT: '1' },
+            },
+            {
+              node: 'PLAN_EXECUTOR_NODE',
+              edge: 'planner_exec',
+              status: 'ok',
+              decision: 'PlanExecutorDispatcher：校验通过，仍需审核 → <b>HUMAN_FEEDBACK_NODE</b>',
+              note: '',
+              state: { PLAN_VALIDATION_STATUS: 'PASSED', PLAN_NEXT_NODE: 'HUMAN_FEEDBACK_NODE' },
+            },
+            {
+              node: 'HUMAN_FEEDBACK_NODE',
+              edge: 'exec_human',
+              status: 'ok',
+              decision: 'HumanFeedbackDispatcher：approved=true → <b>PLAN_EXECUTOR_NODE</b> 继续执行',
+              note: '用户批准修订后的计划',
+              state: { HUMAN_FEEDBACK_DATA: '{approved:true}' },
+            },
+            {
+              node: 'PLAN_EXECUTOR_NODE',
+              edge: 'human_exec',
+              status: 'ok',
+              decision: 'PlanExecutorDispatcher：审核通过，执行第 1 步 → <b>SQL_GENERATE_NODE</b>',
+              note: '',
+              state: { PLAN_NEXT_NODE: 'SQL_GENERATE_NODE' },
+            },
+            ...sqlChain(1, SQL_OK, 'exec_sqlgen'),
+            ...finishing(1),
+          ],
+        },
+        {
+          id: 'chat',
+          name: '⑤ 闲聊拦截（提前终止）',
+          desc: '意图识别判定为闲聊 / 无关指令，直接走 END，不进入任何数据链路。',
+          steps: [
+            {
+              node: 'START',
+              edge: null,
+              status: 'ok',
+              decision: '用户输入进入 StateGraph',
+              note: '',
+              state: { INPUT_KEY: '"今天天气怎么样？"', AGENT_ID: '1', MULTI_TURN_CONTEXT: '[]' },
+            },
+            {
+              node: 'INTENT_RECOGNITION_NODE',
+              edge: 'start',
+              status: 'fail',
+              decision: 'IntentRecognitionDispatcher：分类=《闲聊或无关指令》→ <b>END</b>',
+              note: '非数据分析请求被入口拦截',
+              state: { INTENT_RECOGNITION_NODE_OUTPUT: '{classification:"《闲聊或无关指令》"}' },
+            },
+            {
+              node: 'END',
+              edge: 'intent_end',
+              status: 'ok',
+              decision: '流程提前结束',
+              note: '后续节点全部跳过',
+              state: { FINAL_ANSWER: '"我是数据分析助手，可以帮你查询和分析业务数据…"' },
+            },
+          ],
+        },
+      ];
+
+      /* ================= 渲染 ================= */
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const edgesG = document.getElementById('edgesG');
+      const labelsG = document.getElementById('labelsG');
+      const nodesG = document.getElementById('nodesG');
+      const edgeEls = {},
+        labelEls = {},
+        nodeEls = {};
+
+      function el(tag, attrs, parent) {
+        const e = document.createElementNS(svgNS, tag);
+        for (const k in attrs) e.setAttribute(k, attrs[k]);
+        if (parent) parent.appendChild(e);
+        return e;
+      }
+
+      EDGES.forEach((e) => {
+        edgeEls[e.id] = el('path', { d: e.d, class: 'edge' + (e.end ? ' end-edge' : '') }, edgesG);
+        if (e.label) {
+          const t = el('text', { x: e.lx, y: e.ly, class: 'edge-label' + (e.end ? ' hidden' : '') }, labelsG);
+          if (e.anchor) t.setAttribute('text-anchor', e.anchor);
+          t.textContent = e.label;
+          labelEls[e.id] = t;
+        }
+      });
+
+      const NW = 150,
+        NH = 46;
+      for (const id in NODES) {
+        const n = NODES[id];
+        const g = el('g', { class: 'node', style: '--nc:' + GROUPS[n.g] }, nodesG);
+        const title = el('title', {}, g);
+        title.textContent = id;
+        if (n.round) {
+          el('circle', { cx: n.x, cy: n.y, r: 24 }, g);
+          const t = el('text', { x: n.x, y: n.y + 4.5, class: 'name' }, g);
+          t.textContent = n.label;
+        } else {
+          el('rect', { x: n.x - NW / 2, y: n.y - NH / 2, width: NW, height: NH, rx: 10 }, g);
+          const t1 = el('text', { x: n.x, y: n.y - 2, class: 'name' }, g);
+          t1.textContent = n.label;
+          const t2 = el('text', { x: n.x, y: n.y + 14, class: 'const' }, g);
+          t2.textContent = n.c;
+        }
+        nodeEls[id] = g;
+      }
+
+      /* ================= 步进引擎 ================= */
+      let scenario = SCENARIOS[0],
+        idx = 0,
+        timer = null;
+      const $ = (id) => document.getElementById(id);
+
+      const sel = $('scenarioSelect');
+      SCENARIOS.forEach((s, i) => {
+        const o = document.createElement('option');
+        o.value = i;
+        o.textContent = s.name;
+        sel.appendChild(o);
+      });
+      sel.onchange = () => {
+        stopPlay();
+        scenario = SCENARIOS[sel.value];
+        idx = 0;
+        render();
+      };
+
+      function render() {
+        const steps = scenario.steps;
+        const cur = steps[idx];
+        const usedEdges = new Set(),
+          nodeCount = {},
+          nodeStatus = {};
+        for (let i = 0; i <= idx; i++) {
+          const s = steps[i];
+          if (s.edge) usedEdges.add(s.edge);
+          nodeCount[s.node] = (nodeCount[s.node] || 0) + 1;
+          nodeStatus[s.node] = s.status;
+        }
+        const activeEdge = cur.edge;
+        const scenarioEdges = new Set(steps.map((s) => s.edge).filter(Boolean));
+
+        EDGES.forEach((e) => {
+          const p = edgeEls[e.id],
+            lb = labelEls[e.id];
+          let cls = 'edge' + (e.end ? ' end-edge' : '');
+          if (e.end && scenarioEdges.has(e.id)) cls += ' shown';
+          if (usedEdges.has(e.id)) cls += ' visited';
+          if (e.id === activeEdge) cls += ' active ' + cur.status;
+          p.setAttribute('class', cls);
+          if (lb) {
+            let lc = 'edge-label';
+            if (e.end && !scenarioEdges.has(e.id)) lc += ' hidden';
+            if (usedEdges.has(e.id)) lc += ' visited';
+            if (e.id === activeEdge) lc += ' active ' + cur.status;
+            lb.setAttribute('class', lc);
+          }
+        });
+
+        for (const id in nodeEls) {
+          const g = nodeEls[id];
+          let cls = 'node';
+          if (nodeCount[id]) cls += ' visited';
+          if (id === cur.node) cls += ' active ' + cur.status;
+          g.setAttribute('class', cls);
+          g.querySelectorAll('.badge,.badge-bg,.status-dot').forEach((x) => x.remove());
+          const n = NODES[id];
+          if (nodeCount[id] > 1) {
+            const bx = n.round ? n.x + 18 : n.x + NW / 2 - 4;
+            const by = n.round ? n.y - 18 : n.y - NH / 2;
+            el('circle', { cx: bx, cy: by, r: 9, class: 'badge-bg' }, g);
+            const bt = el('text', { x: bx, y: by + 3.5, class: 'badge' }, g);
+            bt.textContent = '×' + nodeCount[id];
+          }
+          if (id === cur.node && cur.status !== 'ok') {
+            const sx = n.round ? n.x - 18 : n.x - NW / 2 + 2;
+            const sy = n.round ? n.y - 16 : n.y - NH / 2 + 2;
+            const st = el('text', { x: sx, y: sy, class: 'status-dot' }, g);
+            st.textContent = cur.status === 'fail' ? '✗' : '⏸';
+            st.setAttribute('fill', cur.status === 'fail' ? '#f87171' : '#fbbf24');
+          }
+        }
+
+        /* step card */
+        $('stepNum').textContent = 'STEP ' + (idx + 1) + ' / ' + steps.length;
+        $('stepNode').textContent = NODES[cur.node].label + '（' + cur.node + '）';
+        const badge = $('stepStatus');
+        badge.className = 'statusBadge ' + cur.status;
+        badge.textContent = cur.status === 'ok' ? '成功' : cur.status === 'fail' ? '失败 / 拦截' : '等待人工';
+        $('stepDecision').innerHTML = cur.decision || '';
+        $('stepNote').textContent = cur.note || '';
+
+        /* state table */
+        const state = {},
+          changed = new Set();
+        for (let i = 0; i <= idx; i++) {
+          for (const k in steps[i].state) {
+            state[k] = steps[i].state[k];
+            if (i === idx) changed.add(k);
+          }
+        }
+        const tbl = $('stateTable');
+        tbl.innerHTML = '';
+        for (const k in state) {
+          const tr = document.createElement('tr');
+          if (changed.has(k)) tr.className = 'changed';
+          const td1 = document.createElement('td');
+          td1.className = 'k';
+          td1.textContent = k;
+          td1.title = k;
+          const td2 = document.createElement('td');
+          td2.className = 'v';
+          td2.textContent = state[k];
+          tr.appendChild(td1);
+          tr.appendChild(td2);
+          tbl.appendChild(tr);
+        }
+
+        /* timeline */
+        const tl = $('timelineWrap');
+        tl.innerHTML = '';
+        steps.forEach((s, i) => {
+          const d = document.createElement('div');
+          d.className = 'tl-item' + (i < idx ? ' done ' + s.status : i === idx ? ' current' : '');
+          const dec = (s.decision || '').replace(/<[^>]+>/g, '');
+          const arrow = dec.includes('→') ? dec.split('→').pop().trim() : '';
+          d.innerHTML =
+            '<span class="idx">' +
+            (i + 1) +
+            '</span><span class="dot"></span>' +
+            '<span>' +
+            NODES[s.node].label +
+            '</span><span class="dec">' +
+            arrow +
+            '</span>';
+          d.onclick = () => {
+            stopPlay();
+            idx = i;
+            render();
+          };
+          tl.appendChild(d);
+        });
+        const curTl = tl.querySelector('.current');
+        if (curTl) {
+          // 只滚动轨迹容器自身，避免 scrollIntoView 在窄屏上把整个文档拽离画布
+          const wr = tl.getBoundingClientRect();
+          const cr = curTl.getBoundingClientRect();
+          if (cr.top < wr.top || cr.bottom > wr.bottom) tl.scrollTop += cr.top - wr.top - 8;
+        }
+
+        /* controls */
+        $('btnPrev').disabled = idx === 0;
+        $('btnNext').disabled = idx === steps.length - 1;
+        $('progressFill').style.width = (idx / (steps.length - 1)) * 100 + '%';
+        $('progressText').textContent = idx + 1 + ' / ' + steps.length;
+        $('scenarioDesc').textContent = scenario.desc;
+        if (idx === steps.length - 1) stopPlay();
+      }
+
+      function next() {
+        if (idx < scenario.steps.length - 1) {
+          idx++;
+          render();
+        }
+      }
+      function prev() {
+        if (idx > 0) {
+          idx--;
+          render();
+        }
+      }
+      function stopPlay() {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+        $('btnPlay').textContent = '▶ 播放';
+      }
+      function togglePlay() {
+        if (timer) {
+          stopPlay();
+          return;
+        }
+        if (idx === scenario.steps.length - 1) {
+          idx = 0;
+          render();
+        }
+        $('btnPlay').textContent = '⏸ 暂停';
+        timer = setInterval(() => {
+          if (idx >= scenario.steps.length - 1) stopPlay();
+          else next();
+        }, +$('speedSelect').value);
+      }
+
+      $('btnNext').onclick = () => {
+        stopPlay();
+        next();
+      };
+      $('btnPrev').onclick = () => {
+        stopPlay();
+        prev();
+      };
+      $('btnReset').onclick = () => {
+        stopPlay();
+        idx = 0;
+        render();
+      };
+      $('btnPlay').onclick = togglePlay;
+      $('speedSelect').onchange = () => {
+        if (timer) {
+          stopPlay();
+          togglePlay();
+        }
+      };
+
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'SELECT') return;
+        if (e.key === 'ArrowRight') {
+          stopPlay();
+          next();
+        } else if (e.key === 'ArrowLeft') {
+          stopPlay();
+          prev();
+        } else if (e.key === ' ') {
+          e.preventDefault();
+          togglePlay();
+        } else if (e.key.toLowerCase() === 'r') {
+          stopPlay();
+          idx = 0;
+          render();
+        }
+      });
+
+      const params = new URLSearchParams(location.search);
+      if (params.has('scenario')) {
+        const si = Math.min(SCENARIOS.length - 1, Math.max(0, +params.get('scenario') || 0));
+        sel.value = si;
+        scenario = SCENARIOS[si];
+      }
+      if (params.has('step')) {
+        idx = Math.min(scenario.steps.length - 1, Math.max(0, +params.get('step') || 0));
+      }
+      render();
+    </script>
+  </body>
+</html>
